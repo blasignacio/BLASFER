@@ -108,7 +108,7 @@
           <span class="text-slate-700">|</span>
           <span class="text-slate-300">Señal: <strong class="text-white">-84 dBm</strong></span>
           <span class="text-slate-700">|</span>
-          <span class="text-slate-300">Lluvia mes: <strong class="text-sky-400">68 mm</strong></span>
+          <span id="simHeaderBadge" class="text-slate-400">Simulador: <strong>Pausado</strong></span>
         </div>
 
         <div class="flex items-center gap-3">
@@ -175,11 +175,11 @@
             </div>
             <div class="glass-card p-4 rounded-xl">
               <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
-                <span>Tranqueras & Alertas</span>
-                <i data-lucide="shield-check" class="w-4 h-4 text-amber-400"></i>
+                <span>Unidades en Mapa</span>
+                <i data-lucide="activity" class="w-4 h-4 text-amber-400"></i>
               </div>
-              <p class="text-2xl font-bold text-white">Cerradas</p>
-              <p class="text-[11px] text-slate-400 mt-1">0 cruces de perímetro hoy</p>
+              <p class="text-2xl font-bold text-white" id="kpiSimMarkers">0 <span class="text-xs font-normal text-slate-400">pts</span></p>
+              <p class="text-[11px] text-slate-400 mt-1" id="kpiSimStatusText">Simulación detenida</p>
             </div>
           </div>
 
@@ -196,14 +196,14 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex items-center gap-2">
                     <i data-lucide="map" class="w-4 h-4 text-emerald-400"></i>
-                    <h2 class="text-sm font-semibold text-white">Mapa Satelital Real — Crear, Redibujar y Borrar Cuadros</h2>
+                    <h2 class="text-sm font-semibold text-white">Mapa Satelital Real — Cuadros, Sensores y Simulación</h2>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
                     <button onclick="toggleLayer('potreros')" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Potreros</button>
                     <button id="btnToggleGanado" onclick="toggleLayer('ganado')" class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">Rodeo</button>
                     <button onclick="toggleLayer('infra')" class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Puntos/Sensores</button>
-                    <button onclick="simularAlertaCruce()" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition">
-                      Simular Alerta
+                    <button id="btnToggleSim200" onclick="toggleSim200()" class="px-2.5 py-1 rounded bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/40 font-semibold transition">
+                      ▶ Simular 200 Cab.
                     </button>
                   </div>
                 </div>
@@ -225,6 +225,11 @@
                   <button id="btnStartPlacePoint" type="button" onclick="startPlacingPoint()"
                     class="px-3 py-1.5 rounded-lg bg-amber-600/90 hover:bg-amber-500 text-white font-semibold flex items-center gap-1.5 transition">
                     <i data-lucide="map-pin-plus" class="w-3.5 h-3.5"></i> Colocar Tranquera / Tanque / Sensor
+                  </button>
+
+                  <button id="btnSaveSimPositions" type="button" onclick="saveSimPositionsToCloud()"
+                    class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-xs">
+                    Guardar Posiciones en Nube
                   </button>
 
                   <span id="mapModeHint" class="text-[11px] text-amber-300 font-medium ml-1"></span>
@@ -263,16 +268,12 @@
               <div class="glass-card rounded-xl p-4">
                 <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
                   <i data-lucide="bell-ring" class="w-4 h-4 text-rose-400"></i>
-                  Últimas Alertas del Campo
+                  Telemetría & Eventos de Campo
                 </h3>
                 <div id="alertsFeed" class="space-y-2.5 text-xs max-h-56 overflow-y-auto">
                   <div class="p-2.5 rounded-lg bg-slate-900/90 border-l-2 border-emerald-500">
-                    <p class="text-white font-medium">Tanque Australiano Norte al 92%</p>
-                    <p class="text-slate-400 text-[11px]">Bomba solar #1 cortó automáticamente · Hoy 10:15</p>
-                  </div>
-                  <div class="p-2.5 rounded-lg bg-slate-900/90 border-l-2 border-amber-500">
-                    <p class="text-white font-medium">Apertura Tranquera Principal</p>
-                    <p class="text-slate-400 text-[11px]">Registrada a las 07:40 hs (Horario habilitado)</p>
+                    <p class="text-white font-medium">Gateway AU915 Operativo</p>
+                    <p class="text-slate-400 text-[11px]">Listo para recibir caravanas y sensores de campo.</p>
                   </div>
                 </div>
               </div>
@@ -467,7 +468,6 @@
   </div>
 
   <!-- ==================== MODALES ==================== -->
-  <!-- Modal Guardar / Editar Cuadro -->
   <div id="modalPotrero" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -510,7 +510,6 @@
     </div>
   </div>
 
-  <!-- Modal Colocar Punto / Sensor en el Mapa -->
   <div id="modalInfraPoint" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -542,7 +541,6 @@
     </div>
   </div>
 
-  <!-- Modal Alta / Edición Animal -->
   <div id="modalAnimal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -588,7 +586,6 @@
     </div>
   </div>
 
-  <!-- Modal Compraventa -->
   <div id="modalCompraventa" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -621,7 +618,6 @@
     </div>
   </div>
 
-  <!-- Modal Sanidad -->
   <div id="modalSanidad" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -646,7 +642,6 @@
     </div>
   </div>
 
-  <!-- Modal Crear Usuario -->
   <div id="modalUsuario" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -682,7 +677,7 @@
     </div>
   </div>
 
-  <!-- ==================== LÓGICA JAVASCRIPT + FIREBASE ==================== -->
+  <!-- ==================== LÓGICA JAVASCRIPT + FIREBASE + SIMULADOR 200 CABEZAS ==================== -->
   <script>
     const FIREBASE_DB_URL = 'https://blasfer-campo-default-rtdb.firebaseio.com/blasfer_campo';
     const DEFAULT_CENTER = [-38.470694, -63.123916];
@@ -706,27 +701,25 @@
       infraPoints: [
         { id: 'i1', tipo: 'Gateway LoRa', nombre: 'Antena Casco (8dBi)', estado: 'Online · -84 dBm', lat: -38.463, lng: -63.133 },
         { id: 'i2', tipo: 'Tanque', nombre: 'Tanque Australiano Norte', estado: '92% (46.000 L) · Bomba OK', lat: -38.464, lng: -63.122 },
-        { id: 'i3', tipo: 'Tranquera', nombre: 'Tranquera Acceso Principal', estado: 'Cerrada · Últ. 07:40h', lat: -38.462, lng: -63.135 },
-        { id: 'i4', tipo: 'Pluviómetro', nombre: 'Pluviómetro & Suelo Sur', estado: '31 mm · Humedad suelo 34%', lat: -38.477, lng: -63.120 }
+        { id: 'i3', tipo: 'Tranquera', nombre: 'Tranquera Acceso Principal', estado: 'Cerrada · Últ. 07:40h', lat: -38.462, lng: -63.135 }
       ],
-      animals: [
-        { caravana: 'AR-1042', lora: 'LORA-915-042', cantidad: 120, categoria: 'Vaca Madre · Angus', peso: 465, potrero: 'Potrero 1 · Alfalfa', genealogia: 'Padre: Toro Lider 88 / Madre: AR-0310', estado: 'Activa · Celo detectado', lat: -38.465, lng: -63.128 },
-        { caravana: 'AR-1089', lora: 'LORA-915-089', cantidad: 200, categoria: 'Toro & Cría · Brangus', peso: 520, potrero: 'Potrero 1 · Alfalfa', genealogia: 'Registro Genealógico Cabaña', estado: 'Activo · Normal', lat: -38.467, lng: -63.124 },
-        { caravana: 'AR-1105', lora: 'LORA-915-105', cantidad: 180, categoria: 'Vaquillona · Angus', peso: 340, potrero: 'Potrero 2 · Monte', genealogia: 'Padre: Toro Lider 88', estado: 'Activa · Normal', lat: -38.476, lng: -63.122 },
-        { caravana: 'AR-1140', lora: 'LORA-915-140', cantidad: 100, categoria: 'Novillo · Hereford', peso: 415, potrero: 'Potrero 2 · Monte', genealogia: 'Compra Cabaña El Ombú', estado: 'Activo · Normal', lat: -38.479, lng: -63.117 }
-      ],
+      animals: [],
       compraventa: [
         { fecha: '18/11/2026', tipo: 'Compra', detalle: '85 Terneros Destete Angus', ruta: 'Cabaña El Ombú → Potrero 1', dte: 'DTE-0049281' }
       ],
       sanidad: [
         { id: 1, titulo: 'Vacunación Antiaftosa & Brucelosis', lote: 'Rodeo General', fecha: '2026-12-08', estado: 'Pendiente' },
-        { id: 2, titulo: 'Suplementación Mineral + Sales', lote: 'Potrero 1 · Alfalfa', fecha: '2026-12-04', estado: 'Pendiente' },
-        { id: 3, titulo: 'Desparasitación Ivermectina', lote: 'Lote Compra Terneros', fecha: '2026-11-22', estado: 'Realizado' }
+        { id: 2, titulo: 'Suplementación Mineral + Sales', lote: 'Potrero 1 · Alfalfa', fecha: '2026-12-04', estado: 'Pendiente' }
       ]
     };
 
     let state = JSON.parse(JSON.stringify(defaultState));
     let currentUser = null;
+
+    // Estado del simulador de 200 animales
+    let simTimer = null;
+    let simActive = false;
+    let simUnits = []; // 200 unidades simuladas { id, caravana, categoria, potrero, lat, lng, actividad, rssi }
 
     function setCloudStatus(text, colorClass = 'text-emerald-400') {
       const el = document.getElementById('cloudSyncStatus');
@@ -781,6 +774,8 @@
 
     async function resetDemoData() {
       if (!confirm('¿Restablecer los datos iniciales de ejemplo en Firebase?')) return;
+      stopSim200();
+      simUnits = [];
       state = JSON.parse(JSON.stringify(defaultState));
       await saveState();
       refreshAllUI();
@@ -826,6 +821,7 @@
     }
 
     function logout() {
+      stopSim200();
       currentUser = null;
       cancelMapAction();
       document.getElementById('appShell').classList.add('hidden');
@@ -874,12 +870,166 @@
       const canSeeHerd = user.role === 1 || user.role === 2 || user.canSeeHerdMap;
       document.getElementById('peonMapNotice').classList.toggle('hidden', canSeeHerd);
       document.getElementById('btnToggleGanado').classList.toggle('hidden', !canSeeHerd);
+      document.getElementById('btnToggleSim200').classList.toggle('hidden', !canSeeHerd);
       document.getElementById('trajectoryControl').classList.toggle('hidden', !canSeeHerd);
+    }
+
+    // ==================== SIMULADOR DE 200 ANIMALES ====================
+    function getPolygonBounds(coords) {
+      let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+      coords.forEach(([lat, lng]) => {
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+      });
+      return { minLat, maxLat, minLng, maxLng };
+    }
+
+    function isPointInPolygon(lat, lng, coords) {
+      let inside = false;
+      for (let i = 0, j = coords.length - 1; i < coords.length; j = i++) {
+        const xi = coords[i][1], yi = coords[i][0];
+        const xj = coords[j][1], yj = coords[j][0];
+        const intersect = ((yi > lat) !== (yj > lat)) &&
+          (lng < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function randomPointInPotrero(potrero) {
+      if (!potrero || !Array.isArray(potrero.coords) || potrero.coords.length < 3) {
+        return [
+          DEFAULT_CENTER[0] + (Math.random() - 0.5) * 0.01,
+          DEFAULT_CENTER[1] + (Math.random() - 0.5) * 0.01
+        ];
+      }
+      const b = getPolygonBounds(potrero.coords);
+      for (let attempt = 0; attempt < 25; attempt++) {
+        const lat = b.minLat + Math.random() * (b.maxLat - b.minLat);
+        const lng = b.minLng + Math.random() * (b.maxLng - b.minLng);
+        if (isPointInPolygon(lat, lng, potrero.coords)) return [lat, lng];
+      }
+      return [(b.minLat + b.maxLat) / 2, (b.minLng + b.maxLng) / 2];
+    }
+
+    function build200SimUnits() {
+      const actividades = ['Pastoreando', 'Rumia / Descanso', 'Caminando', 'Cerca de aguada', 'Actividad normal'];
+      const categorias = ['Vaca Madre · Angus', 'Vaquillona · Brangus', 'Novillo · Hereford', 'Ternero · Angus'];
+      const pots = state.potreros.length > 0 ? state.potreros : null;
+
+      simUnits = [];
+      for (let i = 1; i <= 200; i++) {
+        const p = pots ? pots[i % pots.length] : null;
+        const [lat, lng] = randomPointInPotrero(p);
+        simUnits.push({
+          id: i,
+          caravana: `SIM-${String(i).padStart(3, '0')}`,
+          categoria: categorias[i % categorias.length],
+          potrero: p ? p.name : 'Campo General',
+          lat,
+          lng,
+          actividad: actividades[i % actividades.length],
+          rssi: -78 - (i % 24)
+        });
+      }
+    }
+
+    function stepSimUnits() {
+      const actividades = ['Pastoreando', 'Rumia / Descanso', 'Caminando', 'Cerca de aguada', 'Actividad normal'];
+      const pots = state.potreros;
+
+      simUnits.forEach((u, idx) => {
+        const p = pots.find(x => x.name === u.potrero) || (pots.length > 0 ? pots[idx % pots.length] : null);
+        const stepLat = (Math.random() - 0.5) * 0.0007;
+        const stepLng = (Math.random() - 0.5) * 0.0007;
+        const nextLat = u.lat + stepLat;
+        const nextLng = u.lng + stepLng;
+
+        if (!p || !Array.isArray(p.coords) || p.coords.length < 3 || isPointInPolygon(nextLat, nextLng, p.coords)) {
+          u.lat = nextLat;
+          u.lng = nextLng;
+        } else {
+          const [fallbackLat, fallbackLng] = randomPointInPotrero(p);
+          u.lat = fallbackLat;
+          u.lng = fallbackLng;
+        }
+
+        if (Math.random() < 0.25) {
+          u.actividad = actividades[Math.floor(Math.random() * actividades.length)];
+        }
+        u.rssi = -76 - Math.floor(Math.random() * 26);
+      });
+    }
+
+    function toggleSim200() {
+      if (simActive) stopSim200();
+      else startSim200();
+    }
+
+    function startSim200() {
+      if (simUnits.length !== 200) build200SimUnits();
+      simActive = true;
+      document.getElementById('btnToggleSim200').textContent = '⏸ Pausar Simulación';
+      document.getElementById('simHeaderBadge').innerHTML = 'Simulador: <strong class="text-purple-400">200 cab. en vivo</strong>';
+      document.getElementById('btnSaveSimPositions').classList.remove('hidden');
+      updateSimKPIs();
+
+      if (simTimer) clearInterval(simTimer);
+      simTimer = setInterval(() => {
+        stepSimUnits();
+        renderMapObjects();
+        updateSimKPIs();
+      }, 2500);
+    }
+
+    function stopSim200() {
+      simActive = false;
+      if (simTimer) { clearInterval(simTimer); simTimer = null; }
+      const btn = document.getElementById('btnToggleSim200');
+      if (btn) btn.textContent = '▶ Simular 200 Cab.';
+      const badge = document.getElementById('simHeaderBadge');
+      if (badge) badge.innerHTML = 'Simulador: <strong>Pausado</strong>';
+      updateSimKPIs();
+    }
+
+    async function saveSimPositionsToCloud() {
+      if (simUnits.length === 0) return;
+      // Guarda un resumen de lotes simulados en state.animals para persistir en Firebase si el usuario lo desea
+      state.animals = state.potreros.map((p, idx) => {
+        const inPot = simUnits.filter(u => u.potrero === p.name);
+        const sample = inPot[0] || simUnits[0];
+        return {
+          caravana: `SIM-LOTE-${idx + 1}`,
+          lora: `AU915-SIM-${100 + idx}`,
+          cantidad: inPot.length || 100,
+          categoria: 'Rodeo Simulado · Mixto',
+          peso: 430,
+          potrero: p.name,
+          genealogia: 'Simulación 200 cabezas BLASFER',
+          estado: `En movimiento · ${inPot.length} unidades`,
+          lat: sample ? sample.lat : DEFAULT_CENTER[0],
+          lng: sample ? sample.lng : DEFAULT_CENTER[1]
+        };
+      });
+      await saveState();
+      refreshAllUI();
+      alert('Posiciones de simulación guardadas en Firebase.');
+    }
+
+    function updateSimKPIs() {
+      const countEl = document.getElementById('kpiSimMarkers');
+      const statusEl = document.getElementById('kpiSimStatusText');
+      if (!countEl || !statusEl) return;
+      const shown = simUnits.length > 0 ? simUnits.length : state.animals.length;
+      countEl.innerHTML = `${shown} <span class="text-xs font-normal text-slate-400">pts</span>`;
+      statusEl.textContent = simActive ? 'Moviéndose cada 2.5s en mapa' : (simUnits.length > 0 ? 'Simulación pausada' : 'Sin simulación activa');
     }
 
     // ==================== MAPA SATELITAL REAL, DIBUJO, EDICIÓN Y BORRADO ====================
     let map, layerPotreros, layerGanado, layerInfra, layerTrajectory, layerTempDraw;
-    let mapMode = null; // 'drawPolygon' | 'redrawPolygon' | 'placePoint' | null
+    let mapMode = null;
     let redrawTargetPotreroId = null;
     let drawnPoints = [];
     let pendingPointMeta = null;
@@ -967,18 +1117,37 @@
 
       const canSeeHerd = currentUser && (currentUser.role === 1 || currentUser.role === 2 || currentUser.canSeeHerdMap);
       if (canSeeHerd) {
-        state.animals.forEach(a => {
-          L.circleMarker([a.lat || DEFAULT_CENTER[0], a.lng || DEFAULT_CENTER[1]], {
-            radius: 6, color: '#ffffff', weight: 1.5, fillColor: '#38bdf8', fillOpacity: 0.95
-          }).bindPopup(`
-            <div style="color:#0f172a;font-size:12px">
-              <strong>${a.caravana}</strong> (${a.cantidad} cab.)<br>
-              ${a.categoria} · ${a.peso} kg<br>
-              Potrero: <b>${a.potrero}</b><br>
-              Estado: ${a.estado}
-            </div>
-          `).addTo(layerGanado);
-        });
+        if (simUnits.length > 0) {
+          simUnits.forEach(u => {
+            L.circleMarker([u.lat, u.lng], {
+              radius: 4.5,
+              color: '#e0f2fe',
+              weight: 1,
+              fillColor: '#38bdf8',
+              fillOpacity: 0.9
+            }).bindPopup(`
+              <div style="color:#0f172a;font-size:12px">
+                <strong>${u.caravana}</strong> (${u.categoria})<br>
+                Cuadro: <b>${u.potrero}</b><br>
+                Estado: <b>${u.actividad}</b><br>
+                LoRa AU915: ${u.rssi} dBm
+              </div>
+            `).addTo(layerGanado);
+          });
+        } else {
+          state.animals.forEach(a => {
+            L.circleMarker([a.lat || DEFAULT_CENTER[0], a.lng || DEFAULT_CENTER[1]], {
+              radius: 6, color: '#ffffff', weight: 1.5, fillColor: '#38bdf8', fillOpacity: 0.95
+            }).bindPopup(`
+              <div style="color:#0f172a;font-size:12px">
+                <strong>${a.caravana}</strong> (${a.cantidad} cab.)<br>
+                ${a.categoria} · ${a.peso} kg<br>
+                Potrero: <b>${a.potrero}</b><br>
+                Estado: ${a.estado}
+              </div>
+            `).addTo(layerGanado);
+          });
+        }
         if (!map.hasLayer(layerGanado)) layerGanado.addTo(map);
       } else {
         if (map.hasLayer(layerGanado)) map.removeLayer(layerGanado);
@@ -1098,7 +1267,6 @@
           p.has = has;
           p.pastura = pastura;
           p.color = color;
-          // Actualizar nombre de potrero en animales asignados si cambió
           state.animals.forEach(a => { if (a.potrero === oldName) a.potrero = name; });
         }
       } else {
@@ -1187,29 +1355,25 @@
         [baseLat, baseLng]
       ];
       L.polyline(pts, { color: '#c084fc', weight: 3, dashArray: '6,6' })
-        .bindPopup(`Trayectoria ${code} · Recorrido estimado: 4,2 km`)
+        .bindPopup(`Trayectoria ${code || 'Unidad'} · Recorrido estimado: 4,2 km`)
         .addTo(layerTrajectory)
         .openPopup();
     }
 
-    function simularAlertaCruce() {
-      const feed = document.getElementById('alertsFeed');
-      const item = document.createElement('div');
-      item.className = 'p-2.5 rounded-lg bg-rose-950/60 border-l-2 border-rose-500';
-      item.innerHTML = `<p class="text-rose-300 font-bold">🚨 ALERTA CRUCE LÍMITE · Lote Detectado</p>
-        <p class="text-slate-300 text-[11px]">Movimiento fuera de geocerca · Aviso enviado a Telegram</p>`;
-      feed.prepend(item);
-    }
-
     // ==================== RODEO, POTREROS, INFRA, SANIDAD & USUARIOS ====================
     function getHeadsInPotrero(potName) {
-      return state.animals
+      const registered = state.animals
         .filter(a => a.potrero === potName)
         .reduce((acc, item) => acc + (parseInt(item.cantidad, 10) || 1), 0);
+      if (registered > 0) return registered;
+      if (simUnits.length > 0) return simUnits.filter(u => u.potrero === potName).length;
+      return 0;
     }
 
     function getTotalHeads() {
-      return state.animals.reduce((acc, item) => acc + (parseInt(item.cantidad, 10) || 1), 0);
+      const registered = state.animals.reduce((acc, item) => acc + (parseInt(item.cantidad, 10) || 1), 0);
+      if (registered > 0) return registered;
+      return simUnits.length;
     }
 
     function getTotalHas() {
@@ -1227,6 +1391,7 @@
       document.getElementById('kpiTotalHas').innerHTML = `${totalHas.toFixed(0)} <span class="text-xs font-normal text-slate-400">ha</span>`;
       document.getElementById('kpiCargaGlobal').textContent = `Carga global: ${carga} cab/ha`;
       document.getElementById('kpiInfraCount').textContent = `${state.infraPoints.length} puntos en mapa`;
+      updateSimKPIs();
 
       const canEditMap = currentUser && currentUser.role !== 3;
       const panel = document.getElementById('potrerosListPanel');
@@ -1364,7 +1529,7 @@
       const idx = parseInt(document.getElementById('editAnimalIndex').value, 10);
       const potSelected = document.getElementById('newPotrero').value;
       const pObj = state.potreros.find(p => p.name === potSelected);
-      const baseCoord = (pObj && pObj.coords && pObj.coords[0]) ? pObj.coords[0] : DEFAULT_CENTER;
+      const [lat, lng] = randomPointInPotrero(pObj);
 
       const obj = {
         caravana: document.getElementById('newCaravana').value.trim(),
@@ -1375,8 +1540,8 @@
         potrero: potSelected,
         genealogia: document.getElementById('newGenealogia').value.trim() || 'Sin registro',
         estado: document.getElementById('newEstado').value.trim() || 'Activo',
-        lat: baseCoord[0] + (Math.random() - 0.5) * 0.005,
-        lng: baseCoord[1] + (Math.random() - 0.5) * 0.005
+        lat,
+        lng
       };
 
       if (idx >= 0) state.animals[idx] = obj;
