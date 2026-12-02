@@ -138,7 +138,7 @@
               <span>Nube Firebase</span>
               <span id="cloudSyncStatus" class="text-emerald-400 font-semibold">Conectado</span>
             </div>
-            <p class="text-[11px] text-slate-500">Datos sincronizados entre dispositivos.</p>
+            <p class="text-[11px] text-slate-500">Sincronizado en tiempo real.</p>
           </div>
         </div>
       </aside>
@@ -155,7 +155,7 @@
                 <i data-lucide="tag" class="w-4 h-4 text-emerald-400"></i>
               </div>
               <p class="text-2xl font-bold text-white" id="kpiTotalAnimales">0 <span class="text-xs font-normal text-slate-400">cab.</span></p>
-              <p class="text-[11px] text-emerald-400 mt-1" id="kpiPotrerosCount">0 potreros definidos</p>
+              <p class="text-[11px] text-emerald-400 mt-1" id="kpiPotrerosCount">0 cuadros definidos</p>
             </div>
             <div class="glass-card p-4 rounded-xl">
               <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
@@ -196,7 +196,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex items-center gap-2">
                     <i data-lucide="map" class="w-4 h-4 text-emerald-400"></i>
-                    <h2 class="text-sm font-semibold text-white">Mapa Satelital Real — Edición de Cuadros e Infraestructura</h2>
+                    <h2 class="text-sm font-semibold text-white">Mapa Satelital Real — Crear, Redibujar y Borrar Cuadros</h2>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
                     <button onclick="toggleLayer('potreros')" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Potreros</button>
@@ -211,11 +211,11 @@
                 <div id="mapEditorToolbar" class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80 text-xs">
                   <button id="btnStartDrawPolygon" type="button" onclick="startDrawingPolygon()"
                     class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 transition">
-                    <i data-lucide="pentagon" class="w-3.5 h-3.5"></i> Dibujar Potrero / Cuadro
+                    <i data-lucide="pentagon" class="w-3.5 h-3.5"></i> Nuevo Cuadro
                   </button>
                   <button id="btnFinishPolygon" type="button" onclick="finishDrawingPolygon()"
                     class="hidden px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold flex items-center gap-1.5">
-                    <i data-lucide="check" class="w-3.5 h-3.5"></i> Finalizar Polígono
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i> Guardar Polígono
                   </button>
                   <button id="btnCancelDraw" type="button" onclick="cancelMapAction()"
                     class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
@@ -250,11 +250,14 @@
 
             <div class="space-y-5">
               <div class="glass-card rounded-xl p-4">
-                <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
-                  <i data-lucide="sprout" class="w-4 h-4 text-emerald-400"></i>
-                  Cuadros, Pasturas y Ocupación
-                </h3>
-                <div id="potrerosListPanel" class="space-y-2.5 text-xs max-h-64 overflow-y-auto"></div>
+                <div class="flex items-center justify-between mb-3">
+                  <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                    <i data-lucide="sprout" class="w-4 h-4 text-emerald-400"></i>
+                    Cuadros, Pasturas y Ocupación
+                  </h3>
+                  <span class="text-[11px] text-slate-400" id="potrerosBadgeCount">0</span>
+                </div>
+                <div id="potrerosListPanel" class="space-y-2.5 text-xs max-h-72 overflow-y-auto pr-1"></div>
               </div>
 
               <div class="glass-card rounded-xl p-4">
@@ -285,7 +288,7 @@
               <p class="text-xs text-slate-400">Cargá animales o lotes, editá datos individuales, asigná potreros y registrá compraventa.</p>
             </div>
             <div id="rodeoActionBtns" class="flex flex-wrap gap-2 text-xs">
-              <button onclick="openModal('modalAnimal')" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5">
+              <button onclick="openNewAnimalModal()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5">
                 <i data-lucide="plus" class="w-4 h-4"></i> Alta Individual / Lote
               </button>
               <button onclick="openModal('modalCompraventa')" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold flex items-center gap-1.5">
@@ -464,16 +467,18 @@
   </div>
 
   <!-- ==================== MODALES ==================== -->
+  <!-- Modal Guardar / Editar Cuadro -->
   <div id="modalPotrero" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
-        <h3 class="text-base font-bold text-white">Guardar Cuadro / Potrero</h3>
+        <h3 id="modalPotreroTitle" class="text-base font-bold text-white">Guardar Cuadro / Potrero</h3>
         <button onclick="closeModal('modalPotrero'); cancelMapAction();" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-      <form onsubmit="saveDrawnPotrero(event)" class="space-y-3 text-xs">
+      <form onsubmit="savePotreroForm(event)" class="space-y-3 text-xs">
+        <input id="editPotreroId" type="hidden" value="" />
         <div>
           <label class="block text-slate-400 mb-1">Nombre del Cuadro / Potrero</label>
-          <input id="potNombre" required placeholder="Ej: Cuadro 3 · Lote del Molino" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+          <input id="potNombre" required placeholder="Ej: Cuadro 1 · Lote del Molino" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -500,11 +505,12 @@
             <option value="#a855f7">Violeta</option>
           </select>
         </div>
-        <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Guardar Potrero</button>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Guardar Cuadro</button>
       </form>
     </div>
   </div>
 
+  <!-- Modal Colocar Punto / Sensor en el Mapa -->
   <div id="modalInfraPoint" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -536,6 +542,7 @@
     </div>
   </div>
 
+  <!-- Modal Alta / Edición Animal -->
   <div id="modalAnimal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -581,6 +588,7 @@
     </div>
   </div>
 
+  <!-- Modal Compraventa -->
   <div id="modalCompraventa" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -613,6 +621,7 @@
     </div>
   </div>
 
+  <!-- Modal Sanidad -->
   <div id="modalSanidad" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -637,6 +646,7 @@
     </div>
   </div>
 
+  <!-- Modal Crear Usuario -->
   <div id="modalUsuario" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -731,14 +741,16 @@
         const res = await fetch(`${FIREBASE_DB_URL}.json`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        if (data && Array.isArray(data.potreros) && Array.isArray(data.animals) && Array.isArray(data.users)) {
+        if (data && typeof data === 'object' && Array.isArray(data.users)) {
           state = {
             ...JSON.parse(JSON.stringify(defaultState)),
-            ...data
+            ...data,
+            potreros: Array.isArray(data.potreros) ? data.potreros : [],
+            infraPoints: Array.isArray(data.infraPoints) ? data.infraPoints : [],
+            animals: Array.isArray(data.animals) ? data.animals : [],
+            compraventa: Array.isArray(data.compraventa) ? data.compraventa : [],
+            sanidad: Array.isArray(data.sanidad) ? data.sanidad : []
           };
-          if (!Array.isArray(state.compraventa)) state.compraventa = [];
-          if (!Array.isArray(state.sanidad)) state.sanidad = [];
-          if (!Array.isArray(state.infraPoints)) state.infraPoints = [];
           setCloudStatus('Conectado', 'text-emerald-400');
           return;
         }
@@ -768,6 +780,7 @@
     }
 
     async function resetDemoData() {
+      if (!confirm('¿Restablecer los datos iniciales de ejemplo en Firebase?')) return;
       state = JSON.parse(JSON.stringify(defaultState));
       await saveState();
       refreshAllUI();
@@ -864,9 +877,10 @@
       document.getElementById('trajectoryControl').classList.toggle('hidden', !canSeeHerd);
     }
 
-    // ==================== MAPA SATELITAL REAL & DIBUJO ====================
+    // ==================== MAPA SATELITAL REAL, DIBUJO, EDICIÓN Y BORRADO ====================
     let map, layerPotreros, layerGanado, layerInfra, layerTrajectory, layerTempDraw;
-    let mapMode = null;
+    let mapMode = null; // 'drawPolygon' | 'redrawPolygon' | 'placePoint' | null
+    let redrawTargetPotreroId = null;
     let drawnPoints = [];
     let pendingPointMeta = null;
 
@@ -893,7 +907,7 @@
       renderMapObjects();
 
       map.on('click', async function(e) {
-        if (mapMode === 'drawPolygon') {
+        if (mapMode === 'drawPolygon' || mapMode === 'redrawPolygon') {
           drawnPoints.push([e.latlng.lat, e.latlng.lng]);
           redrawTempPolygon();
         } else if (mapMode === 'placePoint' && pendingPointMeta) {
@@ -920,10 +934,20 @@
       layerGanado.clearLayers();
       layerInfra.clearLayers();
 
+      const canEditMap = currentUser && currentUser.role !== 3;
+
       state.potreros.forEach(p => {
         if (!Array.isArray(p.coords) || p.coords.length < 3) return;
         const heads = getHeadsInPotrero(p.name);
         const carga = p.has > 0 ? (heads / p.has).toFixed(2) : '0.00';
+        const actionsHtml = canEditMap
+          ? `<div style="margin-top:6px;display:flex;gap:8px">
+               <button onclick="openEditPotreroModal('${p.id}')" style="cursor:pointer;color:#0284c7;font-weight:600;background:none;border:none;padding:0">Editar</button>
+               <button onclick="startRedrawPotrero('${p.id}')" style="cursor:pointer;color:#059669;font-weight:600;background:none;border:none;padding:0">Redibujar</button>
+               <button onclick="deletePotrero('${p.id}')" style="cursor:pointer;color:#dc2626;font-weight:600;background:none;border:none;padding:0">Borrar</button>
+             </div>`
+          : '';
+
         const poly = L.polygon(p.coords, {
           color: p.color || '#10b981',
           weight: 2.5,
@@ -935,6 +959,7 @@
             Superficie: <b>${p.has} ha</b><br>
             Hacienda: <b>${heads} cab.</b> (${carga} cab/ha)<br>
             Ocupación: <b>${p.diasOcupacion || 0} días</b>
+            ${actionsHtml}
           </div>
         `);
         poly.addTo(layerPotreros);
@@ -967,7 +992,10 @@
         'Sonda Suelo': '#10b981',
         'Gateway LoRa': '#22c55e'
       };
-      state.infraPoints.forEach(pt => {
+      state.infraPoints.forEach((pt, idx) => {
+        const delPointHtml = canEditMap
+          ? `<div style="margin-top:5px"><button onclick="deleteInfra(${idx})" style="cursor:pointer;color:#dc2626;font-weight:600;background:none;border:none;padding:0">Eliminar punto</button></div>`
+          : '';
         L.circleMarker([pt.lat, pt.lng], {
           radius: 7,
           color: '#ffffff',
@@ -979,6 +1007,7 @@
             <strong>[${pt.tipo}] ${pt.nombre}</strong><br>
             Estado: <b>${pt.estado}</b><br>
             Coord: ${Number(pt.lat).toFixed(5)}, ${Number(pt.lng).toFixed(5)}
+            ${delPointHtml}
           </div>
         `).addTo(layerInfra);
       });
@@ -987,11 +1016,26 @@
     function startDrawingPolygon() {
       cancelMapAction();
       mapMode = 'drawPolygon';
+      redrawTargetPotreroId = null;
       drawnPoints = [];
       document.getElementById('farmMap').classList.add('drawing-mode');
       document.getElementById('btnFinishPolygon').classList.remove('hidden');
       document.getElementById('btnCancelDraw').classList.remove('hidden');
-      document.getElementById('mapModeHint').textContent = 'Hacé clic en el mapa para marcar las esquinas del cuadro (mín. 3 puntos).';
+      document.getElementById('mapModeHint').textContent = 'Clic en el mapa para marcar esquinas del nuevo cuadro (mín. 3 puntos).';
+    }
+
+    function startRedrawPotrero(potreroId) {
+      const p = state.potreros.find(x => x.id === potreroId);
+      if (!p) return;
+      switchSection('sec-mapa', document.querySelector('#navMenu button'));
+      cancelMapAction();
+      mapMode = 'redrawPolygon';
+      redrawTargetPotreroId = potreroId;
+      drawnPoints = [];
+      document.getElementById('farmMap').classList.add('drawing-mode');
+      document.getElementById('btnFinishPolygon').classList.remove('hidden');
+      document.getElementById('btnCancelDraw').classList.remove('hidden');
+      document.getElementById('mapModeHint').textContent = `Redibujando "${p.name}": marcá las nuevas esquinas y tocá Guardar Polígono.`;
     }
 
     function redrawTempPolygon() {
@@ -999,36 +1043,88 @@
       if (drawnPoints.length === 1) {
         L.circleMarker(drawnPoints[0], { radius: 5, color: '#34d399' }).addTo(layerTempDraw);
       } else if (drawnPoints.length >= 2) {
-        L.polygon(drawnPoints, { color: '#34d399', dashArray: '5,5', fillOpacity: 0.2 }).addTo(layerTempDraw);
+        L.polygon(drawnPoints, { color: '#34d399', dashArray: '5,5', fillOpacity: 0.22 }).addTo(layerTempDraw);
       }
     }
 
-    function finishDrawingPolygon() {
+    async function finishDrawingPolygon() {
       if (drawnPoints.length < 3) {
-        alert('Marcá al menos 3 puntos en el mapa para formar un cuadro.');
+        alert('Marcá al menos 3 puntos en el mapa para formar el cuadro.');
         return;
       }
+      if (mapMode === 'redrawPolygon' && redrawTargetPotreroId) {
+        const p = state.potreros.find(x => x.id === redrawTargetPotreroId);
+        if (p) {
+          p.coords = [...drawnPoints];
+          cancelMapAction();
+          await saveState();
+          renderMapObjects();
+          updateKPIs();
+        }
+        return;
+      }
+      document.getElementById('modalPotreroTitle').textContent = 'Guardar Nuevo Cuadro / Potrero';
+      document.getElementById('editPotreroId').value = '';
+      document.getElementById('potNombre').value = '';
+      document.getElementById('potHas').value = '';
       openModal('modalPotrero');
     }
 
-    async function saveDrawnPotrero(e) {
+    function openEditPotreroModal(potreroId) {
+      const p = state.potreros.find(x => x.id === potreroId);
+      if (!p) return;
+      document.getElementById('modalPotreroTitle').textContent = 'Editar Datos del Cuadro';
+      document.getElementById('editPotreroId').value = p.id;
+      document.getElementById('potNombre').value = p.name;
+      document.getElementById('potHas').value = p.has;
+      document.getElementById('potPastura').value = p.pastura;
+      document.getElementById('potColor').value = p.color || '#10b981';
+      openModal('modalPotrero');
+    }
+
+    async function savePotreroForm(e) {
       e.preventDefault();
+      const editId = document.getElementById('editPotreroId').value;
       const name = document.getElementById('potNombre').value.trim();
       const has = parseFloat(document.getElementById('potHas').value) || 10;
       const pastura = document.getElementById('potPastura').value;
       const color = document.getElementById('potColor').value;
 
-      state.potreros.push({
-        id: 'p_' + Date.now(),
-        name,
-        has,
-        pastura,
-        color,
-        diasOcupacion: 0,
-        coords: [...drawnPoints]
-      });
+      if (editId) {
+        const p = state.potreros.find(x => x.id === editId);
+        if (p) {
+          const oldName = p.name;
+          p.name = name;
+          p.has = has;
+          p.pastura = pastura;
+          p.color = color;
+          // Actualizar nombre de potrero en animales asignados si cambió
+          state.animals.forEach(a => { if (a.potrero === oldName) a.potrero = name; });
+        }
+      } else {
+        state.potreros.push({
+          id: 'p_' + Date.now(),
+          name,
+          has,
+          pastura,
+          color,
+          diasOcupacion: 0,
+          coords: [...drawnPoints]
+        });
+      }
+
       closeModal('modalPotrero');
       cancelMapAction();
+      await saveState();
+      refreshAllUI();
+      renderMapObjects();
+    }
+
+    async function deletePotrero(potreroId) {
+      const p = state.potreros.find(x => x.id === potreroId);
+      if (!p) return;
+      if (!confirm(`¿Borrar el cuadro "${p.name}"?`)) return;
+      state.potreros = state.potreros.filter(x => x.id !== potreroId);
       await saveState();
       refreshAllUI();
       renderMapObjects();
@@ -1050,11 +1146,12 @@
       mapMode = 'placePoint';
       document.getElementById('farmMap').classList.add('drawing-mode');
       document.getElementById('btnCancelDraw').classList.remove('hidden');
-      document.getElementById('mapModeHint').textContent = `Hacé clic en el lugar exacto para colocar: ${pendingPointMeta.nombre}`;
+      document.getElementById('mapModeHint').textContent = `Clic en el lugar exacto para colocar: ${pendingPointMeta.nombre}`;
     }
 
     function cancelMapAction() {
       mapMode = null;
+      redrawTargetPotreroId = null;
       drawnPoints = [];
       pendingPointMeta = null;
       if (layerTempDraw) layerTempDraw.clearLayers();
@@ -1126,29 +1223,44 @@
 
       document.getElementById('kpiTotalAnimales').innerHTML = `${totalHeads} <span class="text-xs font-normal text-slate-400">cab.</span>`;
       document.getElementById('kpiPotrerosCount').textContent = `${state.potreros.length} cuadros mapeados`;
+      document.getElementById('potrerosBadgeCount').textContent = `${state.potreros.length} cuadros`;
       document.getElementById('kpiTotalHas').innerHTML = `${totalHas.toFixed(0)} <span class="text-xs font-normal text-slate-400">ha</span>`;
       document.getElementById('kpiCargaGlobal').textContent = `Carga global: ${carga} cab/ha`;
       document.getElementById('kpiInfraCount').textContent = `${state.infraPoints.length} puntos en mapa`;
 
+      const canEditMap = currentUser && currentUser.role !== 3;
       const panel = document.getElementById('potrerosListPanel');
       panel.innerHTML = '';
-      state.potreros.forEach(p => {
-        const heads = getHeadsInPotrero(p.name);
-        const c = p.has > 0 ? (heads / p.has).toFixed(2) : '0.00';
-        const div = document.createElement('div');
-        div.className = 'p-3 rounded-lg bg-slate-900/90 border border-slate-800';
-        div.innerHTML = `
-          <div class="flex justify-between font-semibold text-white mb-1">
-            <span>${p.name} (${p.has} ha)</span>
-            <span class="text-emerald-400">${heads} cab.</span>
-          </div>
-          <div class="flex justify-between text-slate-400">
-            <span>Pastura: <strong class="text-slate-200">${p.pastura}</strong></span>
-            <span>Carga: ${c} cab/ha</span>
-          </div>
-        `;
-        panel.appendChild(div);
-      });
+
+      if (state.potreros.length === 0) {
+        panel.innerHTML = `<p class="text-slate-500 text-xs py-4 text-center">No hay cuadros cargados. Usá "Nuevo Cuadro" en el mapa.</p>`;
+      } else {
+        state.potreros.forEach(p => {
+          const heads = getHeadsInPotrero(p.name);
+          const c = p.has > 0 ? (heads / p.has).toFixed(2) : '0.00';
+          const div = document.createElement('div');
+          div.className = 'p-3 rounded-lg bg-slate-900/90 border border-slate-800 space-y-1.5';
+          const btns = canEditMap
+            ? `<div class="flex items-center gap-3 pt-1 border-t border-slate-800/80 text-[11px]">
+                 <button onclick="openEditPotreroModal('${p.id}')" class="text-sky-400 hover:underline">Editar</button>
+                 <button onclick="startRedrawPotrero('${p.id}')" class="text-emerald-400 hover:underline">Redibujar</button>
+                 <button onclick="deletePotrero('${p.id}')" class="text-rose-400 hover:underline ml-auto">Borrar</button>
+               </div>`
+            : '';
+          div.innerHTML = `
+            <div class="flex justify-between font-semibold text-white">
+              <span>${p.name} (${p.has} ha)</span>
+              <span class="text-emerald-400">${heads} cab.</span>
+            </div>
+            <div class="flex justify-between text-slate-400">
+              <span>Pastura: <strong class="text-slate-200">${p.pastura}</strong></span>
+              <span>Carga: ${c} cab/ha</span>
+            </div>
+            ${btns}
+          `;
+          panel.appendChild(div);
+        });
+      }
 
       const selects = [document.getElementById('newPotrero'), document.getElementById('filterPotrero')];
       selects.forEach((sel, idx) => {
@@ -1161,6 +1273,12 @@
           opt.textContent = p.name;
           sel.appendChild(opt);
         });
+        if (state.potreros.length === 0 && idx === 0) {
+          const opt = document.createElement('option');
+          opt.value = 'Sin asignar';
+          opt.textContent = 'Sin asignar (creá un cuadro primero)';
+          sel.appendChild(opt);
+        }
         if (prev) sel.value = prev;
       });
 
@@ -1182,6 +1300,18 @@
         <p>• <strong>Sensores activos:</strong> ${state.infraPoints.length} puntos en campo</p>
         <p>• <strong>Eventos sanitarios:</strong> ${state.sanidad.filter(s => s.estado === 'Pendiente').length} pendientes</p>
       `;
+    }
+
+    function openNewAnimalModal() {
+      document.getElementById('modalAnimalTitle').textContent = 'Registrar Animal o Lote';
+      document.getElementById('editAnimalIndex').value = '-1';
+      document.getElementById('newCaravana').value = '';
+      document.getElementById('newCantidad').value = '1';
+      document.getElementById('newCategoria').value = '';
+      document.getElementById('newPeso').value = '420';
+      document.getElementById('newGenealogia').value = '';
+      document.getElementById('newEstado').value = 'Activo · Normal';
+      openModal('modalAnimal');
     }
 
     function renderAnimalsTable() {
@@ -1447,7 +1577,6 @@
       document.getElementById('sidebar').classList.toggle('-translate-x-full');
     });
 
-    // Precargar datos desde Firebase al abrir la página
     loadStateFromCloud();
     lucide.createIcons();
   </script>
