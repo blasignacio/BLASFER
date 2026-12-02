@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BLASFER — Gestión Ganadera y Telemetría LoRaWAN</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { background-color: #090d16; color: #e2e8f0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .leaflet-container { background: #0f172a !important; font-family: inherit; }
+    .leaflet-container.drawing-mode { cursor: crosshair !important; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    .glass-card { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(51, 65, 85, 0.6); backdrop-filter: blur(8px); }
+    .nav-active { background: linear-gradient(90deg, rgba(16, 185, 129, 0.18) 0%, rgba(16, 185, 129, 0.02) 100%); border-left: 3px solid #10b981; color: #34d399; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- ==================== PANTALLA DE LOGIN ==================== -->
+  <div id="loginScreen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#060911] p-4">
+    <div class="w-full max-w-md glass-card rounded-2xl p-8 shadow-2xl border border-slate-800">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+          <i data-lucide="radio" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-white">BLASFER</h1>
+          <p class="text-xs text-slate-400">Control Integral Ganadero & Telemetría LoRaWAN</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Usuario / Correo electrónico</label>
+          <input id="loginEmail" type="email" required placeholder="usuario@campo.com"
+            class="w-full bg-slate-900/90 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Contraseña</label>
+          <input id="loginPass" type="password" required placeholder="••••••••"
+            class="w-full bg-slate-900/90 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <p id="loginError" class="text-xs text-rose-400 hidden">Credenciales incorrectas o usuario deshabilitado.</p>
+        <button type="submit"
+          class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg transition shadow-lg shadow-emerald-950/50 text-sm">
+          Ingresar al Establecimiento
+        </button>
+      </form>
+
+      <div class="mt-7 pt-5 border-t border-slate-800">
+        <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-2.5">Accesos rápidos de demostración</p>
+        <div class="grid grid-cols-1 gap-2 text-xs">
+          <button type="button" onclick="quickLogin('blas@blasfer.com','admin123')"
+            class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-left transition">
+            <span><strong class="text-emerald-400">Admin BLASFER</strong> <span class="text-slate-400">(Configuración global)</span></span>
+            <span class="text-[10px] text-slate-500">Entrar →</span>
+          </button>
+          <button type="button" onclick="quickLogin('dueno@estancia.com','dueno123')"
+            class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-left transition">
+            <span><strong class="text-sky-400">Dueño de Campo</strong> <span class="text-slate-400">(Gestión + Permisos + Mapa)</span></span>
+            <span class="text-[10px] text-slate-500">Entrar →</span>
+          </button>
+          <button type="button" onclick="quickLogin('peon@estancia.com','peon123')"
+            class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-left transition">
+            <span><strong class="text-amber-400">Encargado / Peón</strong> <span class="text-slate-400">(Vista restringida)</span></span>
+            <span class="text-[10px] text-slate-500">Entrar →</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APLICACIÓN PRINCIPAL ==================== -->
+  <div id="appShell" class="hidden flex-1 flex flex-col min-h-screen">
+
+    <!-- HEADER SUPERIOR -->
+    <header class="h-16 bg-[#0c1220] border-b border-slate-800/90 px-4 lg:px-6 flex items-center justify-between sticky top-0 z-30">
+      <div class="flex items-center gap-3">
+        <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-lg bg-slate-800/70 text-slate-300">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+            <i data-lucide="radio" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white tracking-wide text-lg">BLASFER</span>
+              <span class="hidden sm:inline-block text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium">AU915 · Sub-banda 2</span>
+            </div>
+            <p class="text-[11px] text-slate-400 hidden sm:block">Establecimiento "La Esperanza" · -38.470694, -63.123916</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 sm:gap-5">
+        <div class="hidden md:flex items-center gap-4 text-xs bg-slate-900/90 border border-slate-800 px-3.5 py-1.5 rounded-lg">
+          <div class="flex items-center gap-1.5 text-emerald-400">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>Gateway Casco Online</span>
+          </div>
+          <span class="text-slate-700">|</span>
+          <span class="text-slate-300">Señal: <strong class="text-white">-84 dBm</strong></span>
+          <span class="text-slate-700">|</span>
+          <span class="text-slate-300">Lluvia mes: <strong class="text-sky-400">68 mm</strong></span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="text-right">
+            <p id="currentUserName" class="text-xs font-semibold text-white">Usuario</p>
+            <p id="currentUserRoleLabel" class="text-[11px] text-slate-400">Rol</p>
+          </div>
+          <button onclick="logout()" title="Cerrar sesión"
+            class="p-2 rounded-lg bg-slate-800/80 hover:bg-rose-950/60 hover:text-rose-400 text-slate-400 border border-slate-700/70 transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex-1 flex relative">
+      <!-- SIDEBAR NAVEGACIÓN -->
+      <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-[#0b101d] border-r border-slate-800/90 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col justify-between pt-16 lg:pt-4 pb-4">
+        <nav id="navMenu" class="px-3 space-y-1"></nav>
+
+        <div class="px-4 pt-4 border-t border-slate-800/80 space-y-2">
+          <button onclick="resetDemoData()" class="w-full py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-400 hover:text-slate-200 transition">
+            Restablecer datos iniciales
+          </button>
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-xs space-y-1">
+            <div class="flex items-center justify-between text-slate-400">
+              <span>Guardado local</span>
+              <span class="text-emerald-400 font-semibold">Activo</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Cambios guardados automáticamente en este navegador.</p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CONTENIDO PRINCIPAL -->
+      <main class="flex-1 p-4 lg:p-6 overflow-y-auto space-y-6">
+
+        <!-- ==================== SECCIÓN 1: MAPA & MONITOREO EN VIVO ==================== -->
+        <section id="sec-mapa" class="app-section space-y-5">
+          <!-- KPIs -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="glass-card p-4 rounded-xl">
+              <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
+                <span>Rodeo Registrado</span>
+                <i data-lucide="tag" class="w-4 h-4 text-emerald-400"></i>
+              </div>
+              <p class="text-2xl font-bold text-white" id="kpiTotalAnimales">0 <span class="text-xs font-normal text-slate-400">cab.</span></p>
+              <p class="text-[11px] text-emerald-400 mt-1" id="kpiPotrerosCount">0 potreros definidos</p>
+            </div>
+            <div class="glass-card p-4 rounded-xl">
+              <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
+                <span>Hectáreas Mapeadas</span>
+                <i data-lucide="layers" class="w-4 h-4 text-sky-400"></i>
+              </div>
+              <p class="text-2xl font-bold text-white" id="kpiTotalHas">0 <span class="text-xs font-normal text-slate-400">ha</span></p>
+              <p class="text-[11px] text-slate-400 mt-1" id="kpiCargaGlobal">Carga global: 0.00 cab/ha</p>
+            </div>
+            <div class="glass-card p-4 rounded-xl">
+              <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
+                <span>Aguadas & Bombas</span>
+                <i data-lucide="droplets" class="w-4 h-4 text-cyan-400"></i>
+              </div>
+              <p class="text-2xl font-bold text-white">88% <span class="text-xs font-normal text-slate-400">nivel prom.</span></p>
+              <p class="text-[11px] text-cyan-400 mt-1" id="kpiInfraCount">0 puntos en mapa</p>
+            </div>
+            <div class="glass-card p-4 rounded-xl">
+              <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
+                <span>Tranqueras & Alertas</span>
+                <i data-lucide="shield-check" class="w-4 h-4 text-amber-400"></i>
+              </div>
+              <p class="text-2xl font-bold text-white">Cerradas</p>
+              <p class="text-[11px] text-slate-400 mt-1">0 cruces de perímetro hoy</p>
+            </div>
+          </div>
+
+          <div id="peonMapNotice" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-3">
+            <i data-lucide="eye-off" class="w-5 h-5 shrink-0"></i>
+            <div>
+              <strong>Vista de hacienda restringida por el Dueño:</strong> Por política de seguridad del establecimiento, tu perfil visualiza potreros, aguadas, bombas y tranqueras, sin ubicación exacta del rodeo.
+            </div>
+          </div>
+
+          <!-- Mapa + Panel Lateral -->
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+            <div class="xl:col-span-2 glass-card rounded-xl overflow-hidden flex flex-col">
+              <!-- Barra de Herramientas del Mapa -->
+              <div class="p-3 border-b border-slate-800 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <i data-lucide="map" class="w-4 h-4 text-emerald-400"></i>
+                    <h2 class="text-sm font-semibold text-white">Mapa Satelital Real — Edición de Cuadros e Infraestructura</h2>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <button onclick="toggleLayer('potreros')" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Potreros</button>
+                    <button id="btnToggleGanado" onclick="toggleLayer('ganado')" class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">Rodeo</button>
+                    <button onclick="toggleLayer('infra')" class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Puntos/Sensores</button>
+                    <button onclick="simularAlertaCruce()" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition">
+                      Simular Alerta
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Herramientas de Edición en Mapa (Dueño / Admin) -->
+                <div id="mapEditorToolbar" class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80 text-xs">
+                  <button id="btnStartDrawPolygon" type="button" onclick="startDrawingPolygon()"
+                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 transition">
+                    <i data-lucide="pentagon" class="w-3.5 h-3.5"></i> Dibujar Potrero / Cuadro
+                  </button>
+                  <button id="btnFinishPolygon" type="button" onclick="finishDrawingPolygon()"
+                    class="hidden px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold flex items-center gap-1.5">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i> Finalizar Polígono
+                  </button>
+                  <button id="btnCancelDraw" type="button" onclick="cancelMapAction()"
+                    class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+                    Cancelar
+                  </button>
+
+                  <button id="btnStartPlacePoint" type="button" onclick="startPlacingPoint()"
+                    class="px-3 py-1.5 rounded-lg bg-amber-600/90 hover:bg-amber-500 text-white font-semibold flex items-center gap-1.5 transition">
+                    <i data-lucide="map-pin-plus" class="w-3.5 h-3.5"></i> Colocar Tranquera / Tanque / Sensor
+                  </button>
+
+                  <span id="mapModeHint" class="text-[11px] text-amber-300 font-medium ml-1"></span>
+                </div>
+              </div>
+
+              <div id="farmMap" class="h-[440px] w-full z-10"></div>
+
+              <!-- Reproductor de Trayectoria -->
+              <div id="trajectoryControl" class="p-3.5 bg-slate-900/95 border-t border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-xs">
+                  <i data-lucide="route" class="w-4 h-4 text-purple-400"></i>
+                  <span class="font-semibold text-white">Trayectoria histórica:</span>
+                  <select id="trajAnimalSelect" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200"></select>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto text-xs">
+                  <input type="date" value="2026-12-02" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200" />
+                  <input id="trajHourRange" type="range" min="0" max="23" value="14" oninput="updateTrajectoryHour(this.value)" class="accent-purple-500 w-24" />
+                  <span id="trajHourLabel" class="text-purple-300 font-mono w-12">14:00h</span>
+                  <button onclick="drawTrajectory()" class="px-2.5 py-1 rounded bg-purple-600 hover:bg-purple-500 text-white font-medium">Ver Ruta</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel Derecho: Cuadros / Pasturas y Alertas -->
+            <div class="space-y-5">
+              <div class="glass-card rounded-xl p-4">
+                <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                  <i data-lucide="sprout" class="w-4 h-4 text-emerald-400"></i>
+                  Cuadros, Pasturas y Ocupación
+                </h3>
+                <div id="potrerosListPanel" class="space-y-2.5 text-xs max-h-64 overflow-y-auto">
+                  <!-- Dinámico -->
+                </div>
+              </div>
+
+              <div class="glass-card rounded-xl p-4">
+                <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                  <i data-lucide="bell-ring" class="w-4 h-4 text-rose-400"></i>
+                  Últimas Alertas del Campo
+                </h3>
+                <div id="alertsFeed" class="space-y-2.5 text-xs max-h-56 overflow-y-auto">
+                  <div class="p-2.5 rounded-lg bg-slate-900/90 border-l-2 border-emerald-500">
+                    <p class="text-white font-medium">Tanque Australiano Norte al 92%</p>
+                    <p class="text-slate-400 text-[11px]">Bomba solar #1 cortó automáticamente · Hoy 10:15</p>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-slate-900/90 border-l-2 border-amber-500">
+                    <p class="text-white font-medium">Apertura Tranquera Principal</p>
+                    <p class="text-slate-400 text-[11px]">Registrada a las 07:40 hs (Horario habilitado)</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECCIÓN 2: RODEO, GENEALOGÍA Y COMPRAVENTA ==================== -->
+        <section id="sec-rodeo" class="app-section hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-white">Base de Datos de Rodeo, Genealogía y Movimientos</h2>
+              <p class="text-xs text-slate-400">Cargá animales o lotes, editá datos individuales, asigná potreros y registrá compraventa.</p>
+            </div>
+            <div id="rodeoActionBtns" class="flex flex-wrap gap-2 text-xs">
+              <button onclick="openModal('modalAnimal')" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i> Alta Individual / Lote
+              </button>
+              <button onclick="openModal('modalCompraventa')" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold flex items-center gap-1.5">
+                <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Registrar Compraventa
+              </button>
+            </div>
+          </div>
+
+          <div class="glass-card p-4 rounded-xl flex flex-wrap gap-3 items-center justify-between">
+            <input id="searchAnimalInput" onkeyup="renderAnimalsTable()" type="text" placeholder="Buscar por Caravana, ID LoRa, Categoría o Potrero..."
+              class="w-full sm:w-80 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            <div class="flex gap-2 text-xs">
+              <select id="filterPotrero" onchange="renderAnimalsTable()" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200">
+                <option value="">Todos los potreros</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-900/95 text-slate-400 uppercase text-[11px] border-b border-slate-800">
+                  <tr>
+                    <th class="py-3 px-4">Caravana / LoRa ID</th>
+                    <th class="py-3 px-4">Categoría & Raza</th>
+                    <th class="py-3 px-4">Cant. / Peso</th>
+                    <th class="py-3 px-4">Potrero Asignado</th>
+                    <th class="py-3 px-4">Genealogía (Padre / Madre)</th>
+                    <th class="py-3 px-4">Sanidad / Estado</th>
+                    <th class="py-3 px-4 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="animalsTableBody" class="divide-y divide-slate-800/80"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="compraventaBlock" class="glass-card rounded-xl p-4">
+            <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-sky-400"></i>
+              Registro de Compraventa, Origen y Destino
+            </h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="text-slate-400 border-b border-slate-800">
+                  <tr>
+                    <th class="py-2 px-3">Fecha</th>
+                    <th class="py-2 px-3">Operación</th>
+                    <th class="py-2 px-3">Cantidad / Categoría</th>
+                    <th class="py-2 px-3">Origen → Destino</th>
+                    <th class="py-2 px-3">DTE / Guía</th>
+                  </tr>
+                </thead>
+                <tbody id="compraventaBody" class="divide-y divide-slate-800/70">
+                  <tr>
+                    <td class="py-2.5 px-3 text-slate-400">18/11/2026</td>
+                    <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">Compra</span></td>
+                    <td class="py-2.5 px-3 text-white font-medium">85 Terneros Destete Angus</td>
+                    <td class="py-2.5 px-3 text-slate-300">Cabaña El Ombú → Potrero 1</td>
+                    <td class="py-2.5 px-3 font-mono text-slate-400">DTE-0049281</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECCIÓN 3: CALENDARIO SANITARIO ==================== -->
+        <section id="sec-sanidad" class="app-section hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-white">Calendario Sanitario, Vacunación y Nutrición</h2>
+              <p class="text-xs text-slate-400">Planificación preventiva, tratamientos médicos y suplementación por lote o individuo.</p>
+            </div>
+            <button id="btnAddSanidad" onclick="openModal('modalSanidad')" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="calendar-plus" class="w-4 h-4"></i> Programar Evento Sanitario
+            </button>
+          </div>
+          <div id="sanidadList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ==================== SECCIÓN 4: INFRAESTRUCTURA, AGUA, CLIMA Y SUELO ==================== -->
+        <section id="sec-infra" class="app-section hidden space-y-5">
+          <div>
+            <h2 class="text-lg font-bold text-white">Sensores de Campo: Agua, Bombas, Tranqueras, Clima y Suelo</h2>
+            <p class="text-xs text-slate-400">Puntos cargados en el mapa y telemetría asociada al Gateway LoRaWAN.</p>
+          </div>
+          <div id="infraPointsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ==================== SECCIÓN 5: INFORMES Y TELEGRAM ==================== -->
+        <section id="sec-informes" class="app-section hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-white">Informes Automáticos y Notificaciones al Celular</h2>
+              <p class="text-xs text-slate-400">Reportes ejecutivos semanales/mensuales incluidos en el abono BLASFER.</p>
+            </div>
+            <button onclick="downloadReport()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-2">
+              <i data-lucide="download" class="w-4 h-4"></i> Descargar Informe (.CSV)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="glass-card p-5 rounded-xl space-y-4">
+              <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                <i data-lucide="send" class="w-4 h-4 text-sky-400"></i> Configuración de Alarmas (App & Bot Telegram)
+              </h3>
+              <div class="space-y-3 text-xs">
+                <label class="flex items-center justify-between p-3 rounded-lg bg-slate-900 border border-slate-800">
+                  <span>Salida de animal fuera de potrero / perímetro</span>
+                  <input type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
+                </label>
+                <label class="flex items-center justify-between p-3 rounded-lg bg-slate-900 border border-slate-800">
+                  <span>Apertura de tranquera fuera de horario</span>
+                  <input type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
+                </label>
+                <label class="flex items-center justify-between p-3 rounded-lg bg-slate-900 border border-slate-800">
+                  <span>Nivel de tanque australiano por debajo del 30%</span>
+                  <input type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
+                </label>
+              </div>
+            </div>
+
+            <div class="glass-card p-5 rounded-xl space-y-3">
+              <h3 class="text-sm font-semibold text-white">Vista Previa del Resumen Semanal (Telegram / App)</h3>
+              <div id="weeklyReportPreview" class="p-4 rounded-xl bg-[#0e1624] border border-slate-800 font-mono text-xs text-slate-300 space-y-2 leading-relaxed"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECCIÓN 6: USUARIOS Y PERMISOS ==================== -->
+        <section id="sec-usuarios" class="app-section hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-white">Usuarios del Establecimiento y Control de Accesos</h2>
+              <p class="text-xs text-slate-400">Creá usuarios para tus encargados o peones y decidí si ven el mapa del ganado.</p>
+            </div>
+            <button onclick="openModal('modalUsuario')" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Crear Usuario
+            </button>
+          </div>
+          <div class="glass-card rounded-xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-900/95 text-slate-400 uppercase text-[11px] border-b border-slate-800">
+                  <tr>
+                    <th class="py-3 px-4">Nombre</th>
+                    <th class="py-3 px-4">Usuario / Correo</th>
+                    <th class="py-3 px-4">Nivel Asignado</th>
+                    <th class="py-3 px-4">¿Ve ubicación del Rodeo en Mapa?</th>
+                    <th class="py-3 px-4 text-right">Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody" class="divide-y divide-slate-800/80"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECCIÓN 7: CONFIGURACIÓN TÉCNICA LoRaWAN ==================== -->
+        <section id="sec-admin" class="app-section hidden space-y-5">
+          <div>
+            <h2 class="text-lg font-bold text-white">Consola Técnica SuperAdmin — BLASFER</h2>
+            <p class="text-xs text-slate-400">Parámetros regionales AU915 Sub-banda 2 y estado del establecimiento.</p>
+          </div>
+          <div class="glass-card p-5 rounded-xl space-y-3 text-xs">
+            <div class="flex justify-between py-1.5 border-b border-slate-800">
+              <span class="text-slate-400">Plan de Frecuencia Regional:</span>
+              <span class="font-mono text-white">AU915-928 (Sub-banda 2 · Canales 8-15)</span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-slate-800">
+              <span class="text-slate-400">Coordenadas Base Campo:</span>
+              <span class="font-mono text-white">-38.470694, -63.123916</span>
+            </div>
+            <div class="flex justify-between py-1.5">
+              <span class="text-slate-400">ADR (Adaptive Data Rate):</span>
+              <span class="text-emerald-400 font-semibold">Habilitado (SF7 - SF12)</span>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODALES ==================== -->
+  <!-- Modal Guardar Potrero Dibujado -->
+  <div id="modalPotrero" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-bold text-white">Guardar Cuadro / Potrero</h3>
+        <button onclick="closeModal('modalPotrero'); cancelMapAction();" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveDrawnPotrero(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Nombre del Cuadro / Potrero</label>
+          <input id="potNombre" required placeholder="Ej: Cuadro 3 · Lote del Molino" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Superficie (Hectáreas)</label>
+            <input id="potHas" type="number" step="0.1" min="0.5" required placeholder="Ej: 150" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Tipo de Pastura / Recurso</label>
+            <select id="potPastura" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+              <option value="Alfalfa">Alfalfa</option>
+              <option value="Verdeo">Verdeo</option>
+              <option value="Pastizal / Monte">Pastizal / Monte</option>
+              <option value="Pastura Consociada">Pastura Consociada</option>
+              <option value="Cultivo Agrícola">Cultivo Agrícola</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Color en el mapa</label>
+          <select id="potColor" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+            <option value="#10b981">Verde Esmeralda</option>
+            <option value="#38bdf8">Celeste / Azul</option>
+            <option value="#eab308">Amarillo / Dorado</option>
+            <option value="#a855f7">Violeta</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Guardar Potrero</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Colocar Punto / Sensor en el Mapa -->
+  <div id="modalInfraPoint" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-bold text-white">Configurar Punto en el Mapa</h3>
+        <button onclick="closeModal('modalInfraPoint'); cancelMapAction();" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="confirmPlacePoint(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Tipo de Elemento / Sensor</label>
+          <select id="infraTipo" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+            <option value="Tranquera">Tranquera (Sensor apertura/cierre)</option>
+            <option value="Tanque">Tanque / Aguada (Nivel agua)</option>
+            <option value="Bomba / Molino">Bomba Solar / Molino</option>
+            <option value="Pluviómetro">Pluviómetro / Estación Clima</option>
+            <option value="Sonda Suelo">Sensor Humedad / Temp. Suelo</option>
+            <option value="Gateway LoRa">Gateway LoRaWAN</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Nombre identificatorio</label>
+          <input id="infraNombre" required placeholder="Ej: Tranquera Potrero Norte" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Estado / Lectura inicial</label>
+          <input id="infraEstado" required value="Operativo · Normal" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold">Hacer clic en el mapa para ubicar</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Alta / Edición Animal -->
+  <div id="modalAnimal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 id="modalAnimalTitle" class="text-base font-bold text-white">Registrar Animal o Lote</h3>
+        <button onclick="closeModal('modalAnimal')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveAnimal(event)" class="space-y-3 text-xs">
+        <input id="editAnimalIndex" type="hidden" value="-1" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Caravana / ID LoRa</label>
+            <input id="newCaravana" required placeholder="Ej: AR-1250" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Cantidad de cabezas</label>
+            <input id="newCantidad" type="number" min="1" value="1" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Categoría y Raza</label>
+            <input id="newCategoria" required placeholder="Ej: Vaca Madre · Angus" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Peso promedio (kg)</label>
+            <input id="newPeso" type="number" value="420" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Potrero Asignado</label>
+          <select id="newPotrero" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white"></select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Genealogía (Padre / Madre / Origen)</label>
+          <input id="newGenealogia" placeholder="Ej: Padre: Toro Lider / Madre: AR-0310" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Estado sanitario / Observación</label>
+          <input id="newEstado" value="Activo · Normal" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Guardar Datos</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Compraventa -->
+  <div id="modalCompraventa" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-bold text-white">Registrar Compraventa / Traslado</h3>
+        <button onclick="closeModal('modalCompraventa')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="addCompraventa(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Tipo de Operación</label>
+          <select id="cvTipo" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+            <option value="Compra">Compra (Ingreso)</option>
+            <option value="Venta">Venta (Egreso)</option>
+            <option value="Traslado">Traslado entre campos</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Cantidad y Categoría</label>
+          <input id="cvDetalle" required placeholder="Ej: 40 Vaquillonas Brangus" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Origen → Destino</label>
+          <input id="cvRuta" required placeholder="Ej: Feria Local → Potrero 1" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">N° Guía / DTE</label>
+          <input id="cvDte" required placeholder="Ej: DTE-0050120" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold">Registrar Movimiento</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Sanidad -->
+  <div id="modalSanidad" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-bold text-white">Nuevo Evento Sanitario / Nutrición</h3>
+        <button onclick="closeModal('modalSanidad')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="addSanidad(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Tratamiento / Vacuna / Plan</label>
+          <input id="sanTitulo" required placeholder="Ej: Vacunación Antiaftosa" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Lote o Animal</label>
+          <input id="sanLote" required placeholder="Ej: Todo el rodeo" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Fecha Programada</label>
+          <input id="sanFecha" type="date" value="2026-12-10" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Agendar Evento</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Crear Usuario -->
+  <div id="modalUsuario" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-bold text-white">Crear Usuario del Campo</h3>
+        <button onclick="closeModal('modalUsuario')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="createUser(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Nombre completo</label>
+          <input id="usrNombre" required placeholder="Ej: Carlos Gómez" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Correo / Usuario de ingreso</label>
+          <input id="usrEmail" type="email" required placeholder="carlos@estancia.com" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Contraseña</label>
+          <input id="usrPass" required value="campo123" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Nivel de Permisos</label>
+          <select id="usrRole" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+            <option value="3">Operario / Peón (Vista operativa limitada)</option>
+            <option value="2">Co-Dueño / Administrador (Acceso total al campo)</option>
+          </select>
+        </div>
+        <label class="flex items-center gap-2 p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+          <input id="usrCanSeeHerdMap" type="checkbox" class="accent-emerald-500 w-4 h-4" />
+          <span>Permitir ver ubicación exacta del ganado en el mapa</span>
+        </label>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Crear Acceso</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
+  <script>
+    const STORAGE_KEY = 'blasfer_state_v2';
+    const DEFAULT_CENTER = [-38.470694, -63.123916];
+
+    const defaultState = {
+      users: [
+        { id: 1, name: 'Blas Castellani (BLASFER)', email: 'blas@blasfer.com', pass: 'admin123', role: 1, canSeeHerdMap: true },
+        { id: 2, name: 'Estancia La Esperanza (Dueño)', email: 'dueno@estancia.com', pass: 'dueno123', role: 2, canSeeHerdMap: true },
+        { id: 3, name: 'Juan Pérez (Encargado)', email: 'peon@estancia.com', pass: 'peon123', role: 3, canSeeHerdMap: false }
+      ],
+      potreros: [
+        {
+          id: 'p1', name: 'Potrero 1 · Alfalfa', has: 220, pastura: 'Alfalfa', color: '#10b981', diasOcupacion: 9,
+          coords: [[-38.462, -63.135], [-38.462, -63.118], [-38.471, -63.118], [-38.471, -63.135]]
+        },
+        {
+          id: 'p2', name: 'Potrero 2 · Monte', has: 480, pastura: 'Pastizal / Monte', color: '#38bdf8', diasOcupacion: 18,
+          coords: [[-38.471, -63.135], [-38.471, -63.112], [-38.483, -63.112], [-38.483, -63.135]]
+        }
+      ],
+      infraPoints: [
+        { id: 'i1', tipo: 'Gateway LoRa', nombre: 'Antena Casco (8dBi)', estado: 'Online · -84 dBm', lat: -38.463, lng: -63.133 },
+        { id: 'i2', tipo: 'Tanque', nombre: 'Tanque Australiano Norte', estado: '92% (46.000 L) · Bomba OK', lat: -38.464, lng: -63.122 },
+        { id: 'i3', tipo: 'Tranquera', nombre: 'Tranquera Acceso Principal', estado: 'Cerrada · Últ. 07:40h', lat: -38.462, lng: -63.135 },
+        { id: 'i4', tipo: 'Pluviómetro', nombre: 'Pluviómetro & Suelo Sur', estado: '31 mm · Humedad suelo 34%', lat: -38.477, lng: -63.120 }
+      ],
+      animals: [
+        { caravana: 'AR-1042', lora: 'LORA-915-042', cantidad: 120, categoria: 'Vaca Madre · Angus', peso: 465, potrero: 'Potrero 1 · Alfalfa', genealogia: 'Padre: Toro Lider 88 / Madre: AR-0310', estado: 'Activa · Celo detectado', lat: -38.465, lng: -63.128 },
+        { caravana: 'AR-1089', lora: 'LORA-915-089', cantidad: 200, categoria: 'Toro & Cría · Brangus', peso: 520, potrero: 'Potrero 1 · Alfalfa', genealogia: 'Registro Genealógico Cabaña', estado: 'Activo · Normal', lat: -38.467, lng: -63.124 },
+        { caravana: 'AR-1105', lora: 'LORA-915-105', cantidad: 180, categoria: 'Vaquillona · Angus', peso: 340, potrero: 'Potrero 2 · Monte', genealogia: 'Padre: Toro Lider 88', estado: 'Activa · Normal', lat: -38.476, lng: -63.122 },
+        { caravana: 'AR-1140', lora: 'LORA-915-140', cantidad: 100, categoria: 'Novillo · Hereford', peso: 415, potrero: 'Potrero 2 · Monte', genealogia: 'Compra Cabaña El Ombú', estado: 'Activo · Normal', lat: -38.479, lng: -63.117 }
+      ],
+      sanidad: [
+        { id: 1, titulo: 'Vacunación Antiaftosa & Brucelosis', lote: 'Rodeo General', fecha: '2026-12-08', estado: 'Pendiente' },
+        { id: 2, titulo: 'Suplementación Mineral + Sales', lote: 'Potrero 1 · Alfalfa', fecha: '2026-12-04', estado: 'Pendiente' },
+        { id: 3, titulo: 'Desparasitación Ivermectina', lote: 'Lote Compra Terneros', fecha: '2026-11-22', estado: 'Realizado' }
+      ]
+    };
+
+    let state = loadState();
+    let currentUser = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = JSON.parse(JSON.stringify(defaultState));
+      saveState();
+      refreshAllUI();
+    }
+
+    // ==================== LOGIN & ROLES ====================
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const pass = document.getElementById('loginPass').value;
+      const found = state.users.find(u => u.email.toLowerCase() === email && u.pass === pass);
+      if (!found) {
+        document.getElementById('loginError').classList.remove('hidden');
+        return;
+      }
+      document.getElementById('loginError').classList.add('hidden');
+      startSession(found);
+    });
+
+    function quickLogin(email, pass) {
+      document.getElementById('loginEmail').value = email;
+      document.getElementById('loginPass').value = pass;
+      const found = state.users.find(u => u.email === email);
+      startSession(found);
+    }
+
+    function startSession(user) {
+      currentUser = user;
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('currentUserName').textContent = user.name;
+      const roleNames = { 1: 'SuperAdmin BLASFER', 2: 'Propietario del Campo', 3: 'Personal / Operario' };
+      document.getElementById('currentUserRoleLabel').textContent = roleNames[user.role];
+
+      buildMenuForRole(user);
+      applyRolePermissions(user);
+      refreshAllUI();
+      setTimeout(initMap, 150);
+      lucide.createIcons();
+    }
+
+    function logout() {
+      currentUser = null;
+      cancelMapAction();
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    function buildMenuForRole(user) {
+      const items = [
+        { id: 'sec-mapa', label: 'Mapa & Monitoreo', icon: 'map-pin', roles: [1, 2, 3] },
+        { id: 'sec-rodeo', label: 'Rodeo & Genealogía', icon: 'database', roles: [1, 2, 3] },
+        { id: 'sec-sanidad', label: 'Sanidad & Nutrición', icon: 'syringe', roles: [1, 2, 3] },
+        { id: 'sec-infra', label: 'Agua, Tranqueras & Clima', icon: 'droplets', roles: [1, 2, 3] },
+        { id: 'sec-informes', label: 'Informes & Telegram', icon: 'file-bar-chart', roles: [1, 2] },
+        { id: 'sec-usuarios', label: 'Usuarios & Permisos', icon: 'users', roles: [1, 2] },
+        { id: 'sec-admin', label: 'Configuración LoRaWAN', icon: 'cpu', roles: [1] }
+      ];
+
+      const nav = document.getElementById('navMenu');
+      nav.innerHTML = '';
+      items.filter(i => i.roles.includes(user.role)).forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/70 transition ${idx === 0 ? 'nav-active' : ''}`;
+        btn.onclick = () => switchSection(item.id, btn);
+        btn.innerHTML = `<i data-lucide="${item.icon}" class="w-4 h-4"></i><span>${item.label}</span>`;
+        nav.appendChild(btn);
+      });
+      switchSection('sec-mapa', nav.firstChild);
+    }
+
+    function switchSection(sectionId, btnEl) {
+      document.querySelectorAll('.app-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(sectionId).classList.remove('hidden');
+      document.querySelectorAll('#navMenu button').forEach(b => b.classList.remove('nav-active'));
+      if (btnEl) btnEl.classList.add('nav-active');
+      if (sectionId === 'sec-mapa' && map) setTimeout(() => map.invalidateSize(), 120);
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+    }
+
+    function applyRolePermissions(user) {
+      const isPeon = user.role === 3;
+      document.getElementById('mapEditorToolbar').classList.toggle('hidden', isPeon);
+      document.getElementById('rodeoActionBtns').classList.toggle('hidden', isPeon);
+      document.getElementById('compraventaBlock').classList.toggle('hidden', isPeon);
+      document.getElementById('btnAddSanidad').classList.toggle('hidden', isPeon);
+
+      const canSeeHerd = user.role === 1 || user.role === 2 || user.canSeeHerdMap;
+      document.getElementById('peonMapNotice').classList.toggle('hidden', canSeeHerd);
+      document.getElementById('btnToggleGanado').classList.toggle('hidden', !canSeeHerd);
+      document.getElementById('trajectoryControl').classList.toggle('hidden', !canSeeHerd);
+    }
+
+    // ==================== MAPA SATELITAL REAL & DIBUJO ====================
+    let map, layerPotreros, layerGanado, layerInfra, layerTrajectory, layerTempDraw;
+    let mapMode = null; // 'drawPolygon' | 'placePoint' | null
+    let drawnPoints = [];
+    let pendingPointMeta = null;
+
+    function initMap() {
+      if (map) { map.remove(); }
+      map = L.map('farmMap').setView(DEFAULT_CENTER, 13);
+
+      // Satélite real de alta resolución (sin requerir API key de Google)
+      const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Esri Satellite · BLASFER',
+        maxZoom: 19
+      });
+      const labels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19
+      });
+      satellite.addTo(map);
+      labels.addTo(map);
+
+      layerPotreros = L.layerGroup().addTo(map);
+      layerGanado = L.layerGroup();
+      layerInfra = L.layerGroup().addTo(map);
+      layerTrajectory = L.layerGroup().addTo(map);
+      layerTempDraw = L.layerGroup().addTo(map);
+
+      renderMapObjects();
+
+      map.on('click', function(e) {
+        if (mapMode === 'drawPolygon') {
+          drawnPoints.push([e.latlng.lat, e.latlng.lng]);
+          redrawTempPolygon();
+        } else if (mapMode === 'placePoint' && pendingPointMeta) {
+          state.infraPoints.push({
+            id: 'i_' + Date.now(),
+            tipo: pendingPointMeta.tipo,
+            nombre: pendingPointMeta.nombre,
+            estado: pendingPointMeta.estado,
+            lat: e.latlng.lat,
+            lng: e.latlng.lng
+          });
+          saveState();
+          cancelMapAction();
+          renderMapObjects();
+          renderInfraGrid();
+          updateKPIs();
+        }
+      });
+    }
+
+    function renderMapObjects() {
+      if (!map) return;
+      layerPotreros.clearLayers();
+      layerGanado.clearLayers();
+      layerInfra.clearLayers();
+
+      // Potreros dibujados
+      state.potreros.forEach(p => {
+        const heads = getHeadsInPotrero(p.name);
+        const carga = p.has > 0 ? (heads / p.has).toFixed(2) : '0.00';
+        const poly = L.polygon(p.coords, {
+          color: p.color || '#10b981',
+          weight: 2.5,
+          fillOpacity: 0.18
+        }).bindPopup(`
+          <div style="color:#0f172a;font-size:12px">
+            <strong>${p.name}</strong><br>
+            Pastura: <b>${p.pastura}</b><br>
+            Superficie: <b>${p.has} ha</b><br>
+            Hacienda: <b>${heads} cab.</b> (${carga} cab/ha)<br>
+            Ocupación: <b>${p.diasOcupacion || 0} días</b>
+          </div>
+        `);
+        poly.addTo(layerPotreros);
+      });
+
+      // Ganado (si tiene permiso)
+      const canSeeHerd = currentUser && (currentUser.role === 1 || currentUser.role === 2 || currentUser.canSeeHerdMap);
+      if (canSeeHerd) {
+        state.animals.forEach(a => {
+          L.circleMarker([a.lat || DEFAULT_CENTER[0], a.lng || DEFAULT_CENTER[1]], {
+            radius: 6, color: '#ffffff', weight: 1.5, fillColor: '#38bdf8', fillOpacity: 0.95
+          }).bindPopup(`
+            <div style="color:#0f172a;font-size:12px">
+              <strong>${a.caravana}</strong> (${a.cantidad} cab.)<br>
+              ${a.categoria} · ${a.peso} kg<br>
+              Potrero: <b>${a.potrero}</b><br>
+              Estado: ${a.estado}
+            </div>
+          `).addTo(layerGanado);
+        });
+        if (!map.hasLayer(layerGanado)) layerGanado.addTo(map);
+      } else {
+        if (map.hasLayer(layerGanado)) map.removeLayer(layerGanado);
+      }
+
+      // Puntos de infraestructura (tranqueras, tanques, bombas, pluviómetros, suelo)
+      const colorMap = {
+        'Tranquera': '#f59e0b',
+        'Tanque': '#06b6d4',
+        'Bomba / Molino': '#38bdf8',
+        'Pluviómetro': '#818cf8',
+        'Sonda Suelo': '#10b981',
+        'Gateway LoRa': '#22c55e'
+      };
+      state.infraPoints.forEach(pt => {
+        L.circleMarker([pt.lat, pt.lng], {
+          radius: 7,
+          color: '#ffffff',
+          weight: 1.5,
+          fillColor: colorMap[pt.tipo] || '#f59e0b',
+          fillOpacity: 1
+        }).bindPopup(`
+          <div style="color:#0f172a;font-size:12px">
+            <strong>[${pt.tipo}] ${pt.nombre}</strong><br>
+            Estado: <b>${pt.estado}</b><br>
+            Coord: ${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}
+          </div>
+        `).addTo(layerInfra);
+      });
+    }
+
+    function startDrawingPolygon() {
+      cancelMapAction();
+      mapMode = 'drawPolygon';
+      drawnPoints = [];
+      document.getElementById('farmMap').classList.add('drawing-mode');
+      document.getElementById('btnFinishPolygon').classList.remove('hidden');
+      document.getElementById('btnCancelDraw').classList.remove('hidden');
+      document.getElementById('mapModeHint').textContent = 'Hacé clic en el mapa para marcar las esquinas del cuadro (mín. 3 puntos).';
+    }
+
+    function redrawTempPolygon() {
+      layerTempDraw.clearLayers();
+      if (drawnPoints.length === 1) {
+        L.circleMarker(drawnPoints[0], { radius: 5, color: '#34d399' }).addTo(layerTempDraw);
+      } else if (drawnPoints.length >= 2) {
+        L.polygon(drawnPoints, { color: '#34d399', dashArray: '5,5', fillOpacity: 0.2 }).addTo(layerTempDraw);
+      }
+    }
+
+    function finishDrawingPolygon() {
+      if (drawnPoints.length < 3) {
+        alert('Marcá al menos 3 puntos en el mapa para formar un cuadro.');
+        return;
+      }
+      openModal('modalPotrero');
+    }
+
+    function saveDrawnPotrero(e) {
+      e.preventDefault();
+      const name = document.getElementById('potNombre').value.trim();
+      const has = parseFloat(document.getElementById('potHas').value) || 10;
+      const pastura = document.getElementById('potPastura').value;
+      const color = document.getElementById('potColor').value;
+
+      state.potreros.push({
+        id: 'p_' + Date.now(),
+        name,
+        has,
+        pastura,
+        color,
+        diasOcupacion: 0,
+        coords: [...drawnPoints]
+      });
+      saveState();
+      closeModal('modalPotrero');
+      cancelMapAction();
+      refreshAllUI();
+      renderMapObjects();
+    }
+
+    function startPlacingPoint() {
+      cancelMapAction();
+      openModal('modalInfraPoint');
+    }
+
+    function confirmPlacePoint(e) {
+      e.preventDefault();
+      pendingPointMeta = {
+        tipo: document.getElementById('infraTipo').value,
+        nombre: document.getElementById('infraNombre').value.trim(),
+        estado: document.getElementById('infraEstado').value.trim()
+      };
+      closeModal('modalInfraPoint');
+      mapMode = 'placePoint';
+      document.getElementById('farmMap').classList.add('drawing-mode');
+      document.getElementById('btnCancelDraw').classList.remove('hidden');
+      document.getElementById('mapModeHint').textContent = `Hacé clic en el lugar exacto para colocar: ${pendingPointMeta.nombre}`;
+    }
+
+    function cancelMapAction() {
+      mapMode = null;
+      drawnPoints = [];
+      pendingPointMeta = null;
+      if (layerTempDraw) layerTempDraw.clearLayers();
+      const mapEl = document.getElementById('farmMap');
+      if (mapEl) mapEl.classList.remove('drawing-mode');
+      document.getElementById('btnFinishPolygon').classList.add('hidden');
+      document.getElementById('btnCancelDraw').classList.add('hidden');
+      document.getElementById('mapModeHint').textContent = '';
+    }
+
+    function toggleLayer(name) {
+      const target = name === 'potreros' ? layerPotreros : name === 'ganado' ? layerGanado : layerInfra;
+      if (!target || !map) return;
+      if (map.hasLayer(target)) map.removeLayer(target);
+      else map.addLayer(target);
+    }
+
+    function updateTrajectoryHour(val) {
+      document.getElementById('trajHourLabel').textContent = `${String(val).padStart(2, '0')}:00h`;
+    }
+
+    function drawTrajectory() {
+      if (!layerTrajectory) return;
+      layerTrajectory.clearLayers();
+      const code = document.getElementById('trajAnimalSelect').value;
+      const a = state.animals.find(x => x.caravana === code) || state.animals[0];
+      const baseLat = a ? a.lat : DEFAULT_CENTER[0];
+      const baseLng = a ? a.lng : DEFAULT_CENTER[1];
+      const pts = [
+        [baseLat - 0.003, baseLng - 0.004],
+        [baseLat - 0.001, baseLng - 0.002],
+        [baseLat + 0.001, baseLng + 0.001],
+        [baseLat, baseLng]
+      ];
+      L.polyline(pts, { color: '#c084fc', weight: 3, dashArray: '6,6' })
+        .bindPopup(`Trayectoria ${code} · Recorrido estimado: 4,2 km`)
+        .addTo(layerTrajectory)
+        .openPopup();
+    }
+
+    function simularAlertaCruce() {
+      const feed = document.getElementById('alertsFeed');
+      const item = document.createElement('div');
+      item.className = 'p-2.5 rounded-lg bg-rose-950/60 border-l-2 border-rose-500';
+      item.innerHTML = `<p class="text-rose-300 font-bold">🚨 ALERTA CRUCE LÍMITE · Lote Detectado</p>
+        <p class="text-slate-300 text-[11px]">Movimiento fuera de geocerca · Aviso enviado a Telegram</p>`;
+      feed.prepend(item);
+    }
+
+    // ==================== RODEO, POTREROS, INFRA, SANIDAD & USUARIOS ====================
+    function getHeadsInPotrero(potName) {
+      return state.animals
+        .filter(a => a.potrero === potName)
+        .reduce((acc, item) => acc + (parseInt(item.cantidad, 10) || 1), 0);
+    }
+
+    function getTotalHeads() {
+      return state.animals.reduce((acc, item) => acc + (parseInt(item.cantidad, 10) || 1), 0);
+    }
+
+    function getTotalHas() {
+      return state.potreros.reduce((acc, p) => acc + (parseFloat(p.has) || 0), 0);
+    }
+
+    function updateKPIs() {
+      const totalHeads = getTotalHeads();
+      const totalHas = getTotalHas();
+      const carga = totalHas > 0 ? (totalHeads / totalHas).toFixed(2) : '0.00';
+
+      document.getElementById('kpiTotalAnimales').innerHTML = `${totalHeads} <span class="text-xs font-normal text-slate-400">cab.</span>`;
+      document.getElementById('kpiPotrerosCount').textContent = `${state.potreros.length} cuadros mapeados`;
+      document.getElementById('kpiTotalHas').innerHTML = `${totalHas.toFixed(0)} <span class="text-xs font-normal text-slate-400">ha</span>`;
+      document.getElementById('kpiCargaGlobal').textContent = `Carga global: ${carga} cab/ha`;
+      document.getElementById('kpiInfraCount').textContent = `${state.infraPoints.length} puntos en mapa`;
+
+      // Panel lateral de cuadros
+      const panel = document.getElementById('potrerosListPanel');
+      panel.innerHTML = '';
+      state.potreros.forEach(p => {
+        const heads = getHeadsInPotrero(p.name);
+        const c = p.has > 0 ? (heads / p.has).toFixed(2) : '0.00';
+        const div = document.createElement('div');
+        div.className = 'p-3 rounded-lg bg-slate-900/90 border border-slate-800';
+        div.innerHTML = `
+          <div class="flex justify-between font-semibold text-white mb-1">
+            <span>${p.name} (${p.has} ha)</span>
+            <span class="text-emerald-400">${heads} cab.</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Pastura: <strong class="text-slate-200">${p.pastura}</strong></span>
+            <span>Carga: ${c} cab/ha</span>
+          </div>
+        `;
+        panel.appendChild(div);
+      });
+
+      // Selects de potreros y trayectoria
+      const selects = [document.getElementById('newPotrero'), document.getElementById('filterPotrero')];
+      selects.forEach((sel, idx) => {
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = idx === 1 ? '<option value="">Todos los potreros</option>' : '';
+        state.potreros.forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p.name;
+          opt.textContent = p.name;
+          sel.appendChild(opt);
+        });
+        if (prev) sel.value = prev;
+      });
+
+      const trajSel = document.getElementById('trajAnimalSelect');
+      if (trajSel) {
+        trajSel.innerHTML = '';
+        state.animals.forEach(a => {
+          const opt = document.createElement('option');
+          opt.value = a.caravana;
+          opt.textContent = `${a.caravana} (${a.categoria})`;
+          trajSel.appendChild(opt);
+        });
+      }
+
+      // Reporte semanal preview
+      document.getElementById('weeklyReportPreview').innerHTML = `
+        <p class="text-emerald-400 font-bold">📊 REPORTE BLASFER — Estancia La Esperanza</p>
+        <p>• <strong>Rodeo total:</strong> ${totalHeads} cabezas en ${state.potreros.length} cuadros (${totalHas} ha)</p>
+        <p>• <strong>Carga promedio:</strong> ${carga} cab/ha</p>
+        <p>• <strong>Sensores activos:</strong> ${state.infraPoints.length} puntos en campo</p>
+        <p>• <strong>Eventos sanitarios:</strong> ${state.sanidad.filter(s => s.estado === 'Pendiente').length} pendientes</p>
+      `;
+    }
+
+    function renderAnimalsTable() {
+      const q = (document.getElementById('searchAnimalInput').value || '').toLowerCase();
+      const pot = document.getElementById('filterPotrero').value;
+      const tbody = document.getElementById('animalsTableBody');
+      tbody.innerHTML = '';
+
+      state.animals.forEach((a, idx) => {
+        const matchText = a.caravana.toLowerCase().includes(q) || a.categoria.toLowerCase().includes(q) || a.potrero.toLowerCase().includes(q);
+        const matchPot = !pot || a.potrero === pot;
+        if (!matchText || !matchPot) return;
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-900/60';
+        const actions = currentUser && currentUser.role !== 3
+          ? `<button onclick="editAnimal(${idx})" class="text-sky-400 hover:underline mr-2">Editar</button>
+             <button onclick="deleteAnimal(${idx})" class="text-rose-400 hover:underline">Baja</button>`
+          : `<span class="text-slate-600">Solo lectura</span>`;
+
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-semibold text-white">${a.caravana}<br><span class="text-[10px] font-mono text-slate-500">${a.lora}</span></td>
+          <td class="py-3 px-4 text-slate-300">${a.categoria}</td>
+          <td class="py-3 px-4 text-slate-300"><strong>${a.cantidad} cab.</strong> · ${a.peso} kg</td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">${a.potrero}</span></td>
+          <td class="py-3 px-4 text-slate-400">${a.genealogia}</td>
+          <td class="py-3 px-4 text-slate-300">${a.estado}</td>
+          <td class="py-3 px-4 text-right whitespace-nowrap">${actions}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function editAnimal(idx) {
+      const a = state.animals[idx];
+      document.getElementById('modalAnimalTitle').textContent = 'Editar Ficha de Animal / Lote';
+      document.getElementById('editAnimalIndex').value = idx;
+      document.getElementById('newCaravana').value = a.caravana;
+      document.getElementById('newCantidad').value = a.cantidad;
+      document.getElementById('newCategoria').value = a.categoria;
+      document.getElementById('newPeso').value = a.peso;
+      document.getElementById('newPotrero').value = a.potrero;
+      document.getElementById('newGenealogia').value = a.genealogia;
+      document.getElementById('newEstado').value = a.estado;
+      openModal('modalAnimal');
+    }
+
+    function saveAnimal(e) {
+      e.preventDefault();
+      const idx = parseInt(document.getElementById('editAnimalIndex').value, 10);
+      const potSelected = document.getElementById('newPotrero').value;
+      const pObj = state.potreros.find(p => p.name === potSelected);
+      const baseCoord = (pObj && pObj.coords && pObj.coords[0]) ? pObj.coords[0] : DEFAULT_CENTER;
+
+      const obj = {
+        caravana: document.getElementById('newCaravana').value.trim(),
+        lora: idx >= 0 ? state.animals[idx].lora : `LORA-915-${Math.floor(100 + Math.random() * 899)}`,
+        cantidad: parseInt(document.getElementById('newCantidad').value, 10) || 1,
+        categoria: document.getElementById('newCategoria').value.trim(),
+        peso: parseInt(document.getElementById('newPeso').value, 10) || 400,
+        potrero: potSelected,
+        genealogia: document.getElementById('newGenealogia').value.trim() || 'Sin registro',
+        estado: document.getElementById('newEstado').value.trim() || 'Activo',
+        lat: baseCoord[0] + (Math.random() - 0.5) * 0.005,
+        lng: baseCoord[1] + (Math.random() - 0.5) * 0.005
+      };
+
+      if (idx >= 0) state.animals[idx] = obj;
+      else state.animals.unshift(obj);
+
+      document.getElementById('editAnimalIndex').value = '-1';
+      document.getElementById('modalAnimalTitle').textContent = 'Registrar Animal o Lote';
+      saveState();
+      refreshAllUI();
+      renderMapObjects();
+      closeModal('modalAnimal');
+    }
+
+    function deleteAnimal(idx) {
+      state.animals.splice(idx, 1);
+      saveState();
+      refreshAllUI();
+      renderMapObjects();
+    }
+
+    function addCompraventa(e) {
+      e.preventDefault();
+      const tipo = document.getElementById('cvTipo').value;
+      const badge = tipo === 'Compra' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-sky-500/15 text-sky-400';
+      const tbody = document.getElementById('compraventaBody');
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="py-2.5 px-3 text-slate-400">02/12/2026</td>
+        <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded ${badge}">${tipo}</span></td>
+        <td class="py-2.5 px-3 text-white font-medium">${document.getElementById('cvDetalle').value}</td>
+        <td class="py-2.5 px-3 text-slate-300">${document.getElementById('cvRuta').value}</td>
+        <td class="py-2.5 px-3 font-mono text-slate-400">${document.getElementById('cvDte').value}</td>
+      `;
+      tbody.prepend(tr);
+      closeModal('modalCompraventa');
+    }
+
+    function renderInfraGrid() {
+      const grid = document.getElementById('infraPointsGrid');
+      grid.innerHTML = '';
+      state.infraPoints.forEach((pt, idx) => {
+        const card = document.createElement('div');
+        card.className = 'glass-card p-4 rounded-xl space-y-2 text-xs';
+        const delBtn = currentUser && currentUser.role !== 3
+          ? `<button onclick="deleteInfra(${idx})" class="text-rose-400 hover:underline text-[11px]">Eliminar</button>`
+          : '';
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-semibold">${pt.tipo}</span>
+            ${delBtn}
+          </div>
+          <h4 class="text-sm font-bold text-white">${pt.nombre}</h4>
+          <p class="text-emerald-400 font-medium">${pt.estado}</p>
+          <p class="text-[11px] font-mono text-slate-500">GPS: ${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}</p>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function deleteInfra(idx) {
+      state.infraPoints.splice(idx, 1);
+      saveState();
+      renderInfraGrid();
+      renderMapObjects();
+      updateKPIs();
+    }
+
+    function renderSanidad() {
+      const container = document.getElementById('sanidadList');
+      container.innerHTML = '';
+      state.sanidad.forEach((s, i) => {
+        const done = s.estado === 'Realizado';
+        const card = document.createElement('div');
+        card.className = 'glass-card p-4 rounded-xl flex flex-col justify-between space-y-3';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-mono text-slate-400">${s.fecha}</span>
+              <span class="text-[11px] px-2 py-0.5 rounded ${done ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">${s.estado}</span>
+            </div>
+            <h4 class="text-sm font-semibold text-white">${s.titulo}</h4>
+            <p class="text-xs text-slate-400 mt-1">${s.lote}</p>
+          </div>
+          ${!done ? `<button onclick="completeSanidad(${i})" class="w-full py-1.5 rounded bg-slate-800 hover:bg-emerald-600/30 text-emerald-400 border border-slate-700 text-xs font-medium transition">Marcar como Realizado</button>` : '<p class="text-[11px] text-slate-500">Auditado y cerrado</p>'}
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function addSanidad(e) {
+      e.preventDefault();
+      state.sanidad.unshift({
+        id: Date.now(),
+        titulo: document.getElementById('sanTitulo').value,
+        lote: document.getElementById('sanLote').value,
+        fecha: document.getElementById('sanFecha').value,
+        estado: 'Pendiente'
+      });
+      saveState();
+      renderSanidad();
+      updateKPIs();
+      closeModal('modalSanidad');
+    }
+
+    function completeSanidad(idx) {
+      state.sanidad[idx].estado = 'Realizado';
+      saveState();
+      renderSanidad();
+      updateKPIs();
+    }
+
+    function renderUsersTable() {
+      const tbody = document.getElementById('usersTableBody');
+      tbody.innerHTML = '';
+      state.users.filter(u => currentUser && (currentUser.role === 1 || u.role !== 1)).forEach(u => {
+        const roleBadge = u.role === 1 ? 'SuperAdmin BLASFER' : u.role === 2 ? 'Dueño / Admin Campo' : 'Operario / Peón';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-semibold text-white">${u.name}</td>
+          <td class="py-3 px-4 text-slate-400">${u.email}</td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">${roleBadge}</span></td>
+          <td class="py-3 px-4">
+            ${u.role === 3
+              ? `<button onclick="toggleHerdMapPermission(${u.id})" class="px-2.5 py-1 rounded text-xs ${u.canSeeHerdMap ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">${u.canSeeHerdMap ? 'Habilitado' : 'Bloqueado (Seguro)'}</button>`
+              : '<span class="text-slate-500">Acceso completo</span>'}
+          </td>
+          <td class="py-3 px-4 text-right text-slate-400">${currentUser && u.id === currentUser.id ? 'Sesión actual' : 'Activo'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function toggleHerdMapPermission(userId) {
+      const u = state.users.find(x => x.id === userId);
+      if (u) { u.canSeeHerdMap = !u.canSeeHerdMap; saveState(); renderUsersTable(); }
+    }
+
+    function createUser(e) {
+      e.preventDefault();
+      const role = parseInt(document.getElementById('usrRole').value, 10);
+      state.users.push({
+        id: Date.now(),
+        name: document.getElementById('usrNombre').value,
+        email: document.getElementById('usrEmail').value,
+        pass: document.getElementById('usrPass').value,
+        role,
+        canSeeHerdMap: role === 2 ? true : document.getElementById('usrCanSeeHerdMap').checked
+      });
+      saveState();
+      renderUsersTable();
+      closeModal('modalUsuario');
+    }
+
+    function downloadReport() {
+      let csv = "Potrero,Pastura,Hectareas,Cabezas\n";
+      state.potreros.forEach(p => {
+        csv += `"${p.name}","${p.pastura}",${p.has},${getHeadsInPotrero(p.name)}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Informe_BLASFER.csv';
+      a.click();
+    }
+
+    function refreshAllUI() {
+      updateKPIs();
+      renderAnimalsTable();
+      renderInfraGrid();
+      renderSanidad();
+      renderUsersTable();
+      lucide.createIcons();
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+    });
+
+    lucide.createIcons();
+  </script>
+</body>
+</html>
