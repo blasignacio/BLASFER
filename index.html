@@ -131,14 +131,14 @@
 
         <div class="px-4 pt-4 border-t border-slate-800/80 space-y-2">
           <button onclick="resetDemoData()" class="w-full py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-400 hover:text-slate-200 transition">
-            Restablecer datos iniciales
+            Restablecer datos en nube
           </button>
           <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-xs space-y-1">
             <div class="flex items-center justify-between text-slate-400">
-              <span>Guardado local</span>
-              <span class="text-emerald-400 font-semibold">Activo</span>
+              <span>Nube Firebase</span>
+              <span id="cloudSyncStatus" class="text-emerald-400 font-semibold">Conectado</span>
             </div>
-            <p class="text-[11px] text-slate-500">Cambios guardados automáticamente en este navegador.</p>
+            <p class="text-[11px] text-slate-500">Datos sincronizados entre dispositivos.</p>
           </div>
         </div>
       </aside>
@@ -148,7 +148,6 @@
 
         <!-- ==================== SECCIÓN 1: MAPA & MONITOREO EN VIVO ==================== -->
         <section id="sec-mapa" class="app-section space-y-5">
-          <!-- KPIs -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div class="glass-card p-4 rounded-xl">
               <div class="flex items-center justify-between text-slate-400 text-xs mb-1">
@@ -191,10 +190,8 @@
             </div>
           </div>
 
-          <!-- Mapa + Panel Lateral -->
           <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
             <div class="xl:col-span-2 glass-card rounded-xl overflow-hidden flex flex-col">
-              <!-- Barra de Herramientas del Mapa -->
               <div class="p-3 border-b border-slate-800 space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="flex items-center gap-2">
@@ -211,7 +208,6 @@
                   </div>
                 </div>
 
-                <!-- Herramientas de Edición en Mapa (Dueño / Admin) -->
                 <div id="mapEditorToolbar" class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80 text-xs">
                   <button id="btnStartDrawPolygon" type="button" onclick="startDrawingPolygon()"
                     class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 transition">
@@ -237,7 +233,6 @@
 
               <div id="farmMap" class="h-[440px] w-full z-10"></div>
 
-              <!-- Reproductor de Trayectoria -->
               <div id="trajectoryControl" class="p-3.5 bg-slate-900/95 border-t border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-2 text-xs">
                   <i data-lucide="route" class="w-4 h-4 text-purple-400"></i>
@@ -253,16 +248,13 @@
               </div>
             </div>
 
-            <!-- Panel Derecho: Cuadros / Pasturas y Alertas -->
             <div class="space-y-5">
               <div class="glass-card rounded-xl p-4">
                 <h3 class="text-sm font-semibold text-white mb-3 flex items-center gap-2">
                   <i data-lucide="sprout" class="w-4 h-4 text-emerald-400"></i>
                   Cuadros, Pasturas y Ocupación
                 </h3>
-                <div id="potrerosListPanel" class="space-y-2.5 text-xs max-h-64 overflow-y-auto">
-                  <!-- Dinámico -->
-                </div>
+                <div id="potrerosListPanel" class="space-y-2.5 text-xs max-h-64 overflow-y-auto"></div>
               </div>
 
               <div class="glass-card rounded-xl p-4">
@@ -347,15 +339,7 @@
                     <th class="py-2 px-3">DTE / Guía</th>
                   </tr>
                 </thead>
-                <tbody id="compraventaBody" class="divide-y divide-slate-800/70">
-                  <tr>
-                    <td class="py-2.5 px-3 text-slate-400">18/11/2026</td>
-                    <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">Compra</span></td>
-                    <td class="py-2.5 px-3 text-white font-medium">85 Terneros Destete Angus</td>
-                    <td class="py-2.5 px-3 text-slate-300">Cabaña El Ombú → Potrero 1</td>
-                    <td class="py-2.5 px-3 font-mono text-slate-400">DTE-0049281</td>
-                  </tr>
-                </tbody>
+                <tbody id="compraventaBody" class="divide-y divide-slate-800/70"></tbody>
               </table>
             </div>
           </div>
@@ -469,8 +453,8 @@
               <span class="font-mono text-white">-38.470694, -63.123916</span>
             </div>
             <div class="flex justify-between py-1.5">
-              <span class="text-slate-400">ADR (Adaptive Data Rate):</span>
-              <span class="text-emerald-400 font-semibold">Habilitado (SF7 - SF12)</span>
+              <span class="text-slate-400">Base de Datos Nube:</span>
+              <span class="font-mono text-emerald-400">Firebase Realtime Database</span>
             </div>
           </div>
         </section>
@@ -480,7 +464,6 @@
   </div>
 
   <!-- ==================== MODALES ==================== -->
-  <!-- Modal Guardar Potrero Dibujado -->
   <div id="modalPotrero" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -522,7 +505,6 @@
     </div>
   </div>
 
-  <!-- Modal Colocar Punto / Sensor en el Mapa -->
   <div id="modalInfraPoint" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -554,7 +536,6 @@
     </div>
   </div>
 
-  <!-- Modal Alta / Edición Animal -->
   <div id="modalAnimal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -600,7 +581,6 @@
     </div>
   </div>
 
-  <!-- Modal Compraventa -->
   <div id="modalCompraventa" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -633,7 +613,6 @@
     </div>
   </div>
 
-  <!-- Modal Sanidad -->
   <div id="modalSanidad" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -658,7 +637,6 @@
     </div>
   </div>
 
-  <!-- Modal Crear Usuario -->
   <div id="modalUsuario" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
     <div class="glass-card w-full max-w-md rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -694,9 +672,9 @@
     </div>
   </div>
 
-  <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
+  <!-- ==================== LÓGICA JAVASCRIPT + FIREBASE ==================== -->
   <script>
-    const STORAGE_KEY = 'blasfer_state_v2';
+    const FIREBASE_DB_URL = 'https://blasfer-campo-default-rtdb.firebaseio.com/blasfer_campo';
     const DEFAULT_CENTER = [-38.470694, -63.123916];
 
     const defaultState = {
@@ -727,6 +705,9 @@
         { caravana: 'AR-1105', lora: 'LORA-915-105', cantidad: 180, categoria: 'Vaquillona · Angus', peso: 340, potrero: 'Potrero 2 · Monte', genealogia: 'Padre: Toro Lider 88', estado: 'Activa · Normal', lat: -38.476, lng: -63.122 },
         { caravana: 'AR-1140', lora: 'LORA-915-140', cantidad: 100, categoria: 'Novillo · Hereford', peso: 415, potrero: 'Potrero 2 · Monte', genealogia: 'Compra Cabaña El Ombú', estado: 'Activo · Normal', lat: -38.479, lng: -63.117 }
       ],
+      compraventa: [
+        { fecha: '18/11/2026', tipo: 'Compra', detalle: '85 Terneros Destete Angus', ruta: 'Cabaña El Ombú → Potrero 1', dte: 'DTE-0049281' }
+      ],
       sanidad: [
         { id: 1, titulo: 'Vacunación Antiaftosa & Brucelosis', lote: 'Rodeo General', fecha: '2026-12-08', estado: 'Pendiente' },
         { id: 2, titulo: 'Suplementación Mineral + Sales', lote: 'Potrero 1 · Alfalfa', fecha: '2026-12-04', estado: 'Pendiente' },
@@ -734,31 +715,69 @@
       ]
     };
 
-    let state = loadState();
+    let state = JSON.parse(JSON.stringify(defaultState));
     let currentUser = null;
 
-    function loadState() {
+    function setCloudStatus(text, colorClass = 'text-emerald-400') {
+      const el = document.getElementById('cloudSyncStatus');
+      if (!el) return;
+      el.textContent = text;
+      el.className = `${colorClass} font-semibold`;
+    }
+
+    async function loadStateFromCloud() {
+      setCloudStatus('Cargando...', 'text-amber-400');
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) {}
-      return JSON.parse(JSON.stringify(defaultState));
+        const res = await fetch(`${FIREBASE_DB_URL}.json`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data && Array.isArray(data.potreros) && Array.isArray(data.animals) && Array.isArray(data.users)) {
+          state = {
+            ...JSON.parse(JSON.stringify(defaultState)),
+            ...data
+          };
+          if (!Array.isArray(state.compraventa)) state.compraventa = [];
+          if (!Array.isArray(state.sanidad)) state.sanidad = [];
+          if (!Array.isArray(state.infraPoints)) state.infraPoints = [];
+          setCloudStatus('Conectado', 'text-emerald-400');
+          return;
+        }
+        state = JSON.parse(JSON.stringify(defaultState));
+        await saveState();
+      } catch (e) {
+        console.error('Error cargando desde Firebase:', e);
+        setCloudStatus('Error nube', 'text-rose-400');
+        state = JSON.parse(JSON.stringify(defaultState));
+      }
     }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    async function saveState() {
+      setCloudStatus('Guardando...', 'text-sky-400');
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(state)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setCloudStatus('Conectado', 'text-emerald-400');
+      } catch (e) {
+        console.error('Error guardando en Firebase:', e);
+        setCloudStatus('Error nube', 'text-rose-400');
+      }
     }
 
-    function resetDemoData() {
-      localStorage.removeItem(STORAGE_KEY);
+    async function resetDemoData() {
       state = JSON.parse(JSON.stringify(defaultState));
-      saveState();
+      await saveState();
       refreshAllUI();
+      renderMapObjects();
     }
 
     // ==================== LOGIN & ROLES ====================
-    document.getElementById('loginForm').addEventListener('submit', function(e) {
+    document.getElementById('loginForm').addEventListener('submit', async function(e) {
       e.preventDefault();
+      await loadStateFromCloud();
       const email = document.getElementById('loginEmail').value.trim().toLowerCase();
       const pass = document.getElementById('loginPass').value;
       const found = state.users.find(u => u.email.toLowerCase() === email && u.pass === pass);
@@ -770,11 +789,12 @@
       startSession(found);
     });
 
-    function quickLogin(email, pass) {
+    async function quickLogin(email, pass) {
+      await loadStateFromCloud();
       document.getElementById('loginEmail').value = email;
       document.getElementById('loginPass').value = pass;
-      const found = state.users.find(u => u.email === email);
-      startSession(found);
+      const found = state.users.find(u => u.email === email && u.pass === pass);
+      if (found) startSession(found);
     }
 
     function startSession(user) {
@@ -846,7 +866,7 @@
 
     // ==================== MAPA SATELITAL REAL & DIBUJO ====================
     let map, layerPotreros, layerGanado, layerInfra, layerTrajectory, layerTempDraw;
-    let mapMode = null; // 'drawPolygon' | 'placePoint' | null
+    let mapMode = null;
     let drawnPoints = [];
     let pendingPointMeta = null;
 
@@ -854,7 +874,6 @@
       if (map) { map.remove(); }
       map = L.map('farmMap').setView(DEFAULT_CENTER, 13);
 
-      // Satélite real de alta resolución (sin requerir API key de Google)
       const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         attribution: 'Esri Satellite · BLASFER',
         maxZoom: 19
@@ -873,7 +892,7 @@
 
       renderMapObjects();
 
-      map.on('click', function(e) {
+      map.on('click', async function(e) {
         if (mapMode === 'drawPolygon') {
           drawnPoints.push([e.latlng.lat, e.latlng.lng]);
           redrawTempPolygon();
@@ -886,8 +905,8 @@
             lat: e.latlng.lat,
             lng: e.latlng.lng
           });
-          saveState();
           cancelMapAction();
+          await saveState();
           renderMapObjects();
           renderInfraGrid();
           updateKPIs();
@@ -901,8 +920,8 @@
       layerGanado.clearLayers();
       layerInfra.clearLayers();
 
-      // Potreros dibujados
       state.potreros.forEach(p => {
+        if (!Array.isArray(p.coords) || p.coords.length < 3) return;
         const heads = getHeadsInPotrero(p.name);
         const carga = p.has > 0 ? (heads / p.has).toFixed(2) : '0.00';
         const poly = L.polygon(p.coords, {
@@ -921,7 +940,6 @@
         poly.addTo(layerPotreros);
       });
 
-      // Ganado (si tiene permiso)
       const canSeeHerd = currentUser && (currentUser.role === 1 || currentUser.role === 2 || currentUser.canSeeHerdMap);
       if (canSeeHerd) {
         state.animals.forEach(a => {
@@ -941,7 +959,6 @@
         if (map.hasLayer(layerGanado)) map.removeLayer(layerGanado);
       }
 
-      // Puntos de infraestructura (tranqueras, tanques, bombas, pluviómetros, suelo)
       const colorMap = {
         'Tranquera': '#f59e0b',
         'Tanque': '#06b6d4',
@@ -961,7 +978,7 @@
           <div style="color:#0f172a;font-size:12px">
             <strong>[${pt.tipo}] ${pt.nombre}</strong><br>
             Estado: <b>${pt.estado}</b><br>
-            Coord: ${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}
+            Coord: ${Number(pt.lat).toFixed(5)}, ${Number(pt.lng).toFixed(5)}
           </div>
         `).addTo(layerInfra);
       });
@@ -994,7 +1011,7 @@
       openModal('modalPotrero');
     }
 
-    function saveDrawnPotrero(e) {
+    async function saveDrawnPotrero(e) {
       e.preventDefault();
       const name = document.getElementById('potNombre').value.trim();
       const has = parseFloat(document.getElementById('potHas').value) || 10;
@@ -1010,9 +1027,9 @@
         diasOcupacion: 0,
         coords: [...drawnPoints]
       });
-      saveState();
       closeModal('modalPotrero');
       cancelMapAction();
+      await saveState();
       refreshAllUI();
       renderMapObjects();
     }
@@ -1113,7 +1130,6 @@
       document.getElementById('kpiCargaGlobal').textContent = `Carga global: ${carga} cab/ha`;
       document.getElementById('kpiInfraCount').textContent = `${state.infraPoints.length} puntos en mapa`;
 
-      // Panel lateral de cuadros
       const panel = document.getElementById('potrerosListPanel');
       panel.innerHTML = '';
       state.potreros.forEach(p => {
@@ -1134,7 +1150,6 @@
         panel.appendChild(div);
       });
 
-      // Selects de potreros y trayectoria
       const selects = [document.getElementById('newPotrero'), document.getElementById('filterPotrero')];
       selects.forEach((sel, idx) => {
         if (!sel) return;
@@ -1160,7 +1175,6 @@
         });
       }
 
-      // Reporte semanal preview
       document.getElementById('weeklyReportPreview').innerHTML = `
         <p class="text-emerald-400 font-bold">📊 REPORTE BLASFER — Estancia La Esperanza</p>
         <p>• <strong>Rodeo total:</strong> ${totalHeads} cabezas en ${state.potreros.length} cuadros (${totalHas} ha)</p>
@@ -1215,7 +1229,7 @@
       openModal('modalAnimal');
     }
 
-    function saveAnimal(e) {
+    async function saveAnimal(e) {
       e.preventDefault();
       const idx = parseInt(document.getElementById('editAnimalIndex').value, 10);
       const potSelected = document.getElementById('newPotrero').value;
@@ -1240,34 +1254,49 @@
 
       document.getElementById('editAnimalIndex').value = '-1';
       document.getElementById('modalAnimalTitle').textContent = 'Registrar Animal o Lote';
-      saveState();
-      refreshAllUI();
-      renderMapObjects();
       closeModal('modalAnimal');
-    }
-
-    function deleteAnimal(idx) {
-      state.animals.splice(idx, 1);
-      saveState();
+      await saveState();
       refreshAllUI();
       renderMapObjects();
     }
 
-    function addCompraventa(e) {
-      e.preventDefault();
-      const tipo = document.getElementById('cvTipo').value;
-      const badge = tipo === 'Compra' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-sky-500/15 text-sky-400';
+    async function deleteAnimal(idx) {
+      state.animals.splice(idx, 1);
+      await saveState();
+      refreshAllUI();
+      renderMapObjects();
+    }
+
+    function renderCompraventa() {
       const tbody = document.getElementById('compraventaBody');
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td class="py-2.5 px-3 text-slate-400">02/12/2026</td>
-        <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded ${badge}">${tipo}</span></td>
-        <td class="py-2.5 px-3 text-white font-medium">${document.getElementById('cvDetalle').value}</td>
-        <td class="py-2.5 px-3 text-slate-300">${document.getElementById('cvRuta').value}</td>
-        <td class="py-2.5 px-3 font-mono text-slate-400">${document.getElementById('cvDte').value}</td>
-      `;
-      tbody.prepend(tr);
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      (state.compraventa || []).forEach(item => {
+        const badge = item.tipo === 'Compra' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-sky-500/15 text-sky-400';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 text-slate-400">${item.fecha}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded ${badge}">${item.tipo}</span></td>
+          <td class="py-2.5 px-3 text-white font-medium">${item.detalle}</td>
+          <td class="py-2.5 px-3 text-slate-300">${item.ruta}</td>
+          <td class="py-2.5 px-3 font-mono text-slate-400">${item.dte}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function addCompraventa(e) {
+      e.preventDefault();
+      state.compraventa.unshift({
+        fecha: new Date().toLocaleDateString('es-AR'),
+        tipo: document.getElementById('cvTipo').value,
+        detalle: document.getElementById('cvDetalle').value.trim(),
+        ruta: document.getElementById('cvRuta').value.trim(),
+        dte: document.getElementById('cvDte').value.trim()
+      });
       closeModal('modalCompraventa');
+      await saveState();
+      renderCompraventa();
     }
 
     function renderInfraGrid() {
@@ -1286,15 +1315,15 @@
           </div>
           <h4 class="text-sm font-bold text-white">${pt.nombre}</h4>
           <p class="text-emerald-400 font-medium">${pt.estado}</p>
-          <p class="text-[11px] font-mono text-slate-500">GPS: ${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}</p>
+          <p class="text-[11px] font-mono text-slate-500">GPS: ${Number(pt.lat).toFixed(5)}, ${Number(pt.lng).toFixed(5)}</p>
         `;
         grid.appendChild(card);
       });
     }
 
-    function deleteInfra(idx) {
+    async function deleteInfra(idx) {
       state.infraPoints.splice(idx, 1);
-      saveState();
+      await saveState();
       renderInfraGrid();
       renderMapObjects();
       updateKPIs();
@@ -1322,24 +1351,24 @@
       });
     }
 
-    function addSanidad(e) {
+    async function addSanidad(e) {
       e.preventDefault();
       state.sanidad.unshift({
         id: Date.now(),
-        titulo: document.getElementById('sanTitulo').value,
-        lote: document.getElementById('sanLote').value,
+        titulo: document.getElementById('sanTitulo').value.trim(),
+        lote: document.getElementById('sanLote').value.trim(),
         fecha: document.getElementById('sanFecha').value,
         estado: 'Pendiente'
       });
-      saveState();
+      closeModal('modalSanidad');
+      await saveState();
       renderSanidad();
       updateKPIs();
-      closeModal('modalSanidad');
     }
 
-    function completeSanidad(idx) {
+    async function completeSanidad(idx) {
       state.sanidad[idx].estado = 'Realizado';
-      saveState();
+      await saveState();
       renderSanidad();
       updateKPIs();
     }
@@ -1365,25 +1394,29 @@
       });
     }
 
-    function toggleHerdMapPermission(userId) {
+    async function toggleHerdMapPermission(userId) {
       const u = state.users.find(x => x.id === userId);
-      if (u) { u.canSeeHerdMap = !u.canSeeHerdMap; saveState(); renderUsersTable(); }
+      if (u) {
+        u.canSeeHerdMap = !u.canSeeHerdMap;
+        await saveState();
+        renderUsersTable();
+      }
     }
 
-    function createUser(e) {
+    async function createUser(e) {
       e.preventDefault();
       const role = parseInt(document.getElementById('usrRole').value, 10);
       state.users.push({
         id: Date.now(),
-        name: document.getElementById('usrNombre').value,
-        email: document.getElementById('usrEmail').value,
+        name: document.getElementById('usrNombre').value.trim(),
+        email: document.getElementById('usrEmail').value.trim(),
         pass: document.getElementById('usrPass').value,
         role,
         canSeeHerdMap: role === 2 ? true : document.getElementById('usrCanSeeHerdMap').checked
       });
-      saveState();
-      renderUsersTable();
       closeModal('modalUsuario');
+      await saveState();
+      renderUsersTable();
     }
 
     function downloadReport() {
@@ -1401,6 +1434,7 @@
     function refreshAllUI() {
       updateKPIs();
       renderAnimalsTable();
+      renderCompraventa();
       renderInfraGrid();
       renderSanidad();
       renderUsersTable();
@@ -1413,6 +1447,8 @@
       document.getElementById('sidebar').classList.toggle('-translate-x-full');
     });
 
+    // Precargar datos desde Firebase al abrir la página
+    loadStateFromCloud();
     lucide.createIcons();
   </script>
 </body>
