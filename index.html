@@ -391,11 +391,17 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-lg font-bold text-white">Informes Automáticos y Notificaciones al Celular</h2>
-              <p class="text-xs text-slate-400">Reportes ejecutivos semanales/mensuales incluidos en el abono BLASFER.</p>
+              <p class="text-xs text-slate-400">Reportes ejecutivos semanales/mensuales y alertas en tiempo real por Telegram.</p>
             </div>
-            <button onclick="downloadReport()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-2">
-              <i data-lucide="download" class="w-4 h-4"></i> Descargar Informe (.CSV)
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="sendTelegramAlert('Prueba de conexión BLASFER','El bot de Telegram está vinculado correctamente al establecimiento.')"
+                class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-2">
+                <i data-lucide="send" class="w-4 h-4"></i> Probar Alerta a Telegram
+              </button>
+              <button onclick="downloadReport()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-2">
+                <i data-lucide="download" class="w-4 h-4"></i> Descargar Informe (.CSV)
+              </button>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -406,7 +412,7 @@
               <div class="space-y-3 text-xs">
                 <label class="flex items-center justify-between p-3 rounded-lg bg-slate-900 border border-slate-800">
                   <span>Salida de animal fuera de potrero / perímetro</span>
-                  <input type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
+                  <input id="tgAlertPerimeter" type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
                 </label>
                 <label class="flex items-center justify-between p-3 rounded-lg bg-slate-900 border border-slate-800">
                   <span>Apertura de tranquera fuera de horario</span>
@@ -417,6 +423,7 @@
                   <input type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
                 </label>
               </div>
+              <p id="telegramStatusMsg" class="text-[11px] text-slate-400"></p>
             </div>
 
             <div class="glass-card p-5 rounded-xl space-y-3">
@@ -691,11 +698,55 @@
     </div>
   </div>
 
-  <!-- ==================== LÓGICA JAVASCRIPT + FIREBASE + SIMULADOR DE CARGADOS ==================== -->
+  <!-- ==================== LÓGICA JAVASCRIPT + FIREBASE + SIMULADOR + TELEGRAM ==================== -->
   <script>
     const FIREBASE_DB_URL = 'https://blasfer-campo-default-rtdb.firebaseio.com/blasfer_campo';
     const DEFAULT_CENTER = [-38.470694, -63.123916];
     const MAX_SIM_MARKERS = 300;
+
+    // Completá estos dos valores antes de subir a GitHub:
+    const TELEGRAM_BOT_TOKEN = 'PEGA_ACA_TU_TOKEN';
+    const TELEGRAM_CHAT_ID = 'PEGA_ACA_TU_CHAT_ID';
+
+    function sendTelegramAlert(title, body) {
+      const statusEl = document.getElementById('telegramStatusMsg');
+      if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN === 'PEGA_ACA_TU_TOKEN' || !TELEGRAM_CHAT_ID || TELEGRAM_CHAT_ID === 'PEGA_ACA_TU_CHAT_ID') {
+        if (statusEl) {
+          statusEl.textContent = 'Configurá TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID en el código para enviar a Telegram.';
+          statusEl.className = 'text-[11px] text-amber-400';
+        }
+        return;
+      }
+
+      const text = `🚨 *BLASFER — ${title}*\n${body}`;
+      fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: TELEGRAM_CHAT_ID,
+          text: text
+        })
+      })
+        .then(res => res.json())
+        .then(data => {
+          if (statusEl) {
+            if (data.ok) {
+              statusEl.textContent = 'Notificación enviada a Telegram correctamente.';
+              statusEl.className = 'text-[11px] text-emerald-400';
+            } else {
+              statusEl.textContent = `Telegram respondió error: ${data.description || 'revisá token/chat_id'}`;
+              statusEl.className = 'text-[11px] text-rose-400';
+            }
+          }
+        })
+        .catch(err => {
+          console.error('Error enviando a Telegram:', err);
+          if (statusEl) {
+            statusEl.textContent = 'No se pudo conectar con la API de Telegram.';
+            statusEl.className = 'text-[11px] text-rose-400';
+          }
+        });
+    }
 
     const defaultState = {
       users: [
@@ -731,13 +782,12 @@
     let state = JSON.parse(JSON.stringify(defaultState));
     let currentUser = null;
 
-    // Simulación basada SOLO en state.animals cargados por el usuario
     let simTimer = null;
     let simActive = false;
     let simUnits = [];
     let alertCooldowns = {};
 
-    function showScreenAlert(title, body) {
+    function showScreenAlert(title, body, notifyTelegram = true) {
       const banner = document.getElementById('screenAlertBanner');
       document.getElementById('screenAlertTitle').textContent = title;
       document.getElementById('screenAlertBody').textContent = body;
@@ -750,6 +800,11 @@
         entry.className = 'p-2.5 rounded-lg bg-rose-950/60 border-l-2 border-rose-500';
         entry.innerHTML = `<p class="text-rose-300 font-bold">🚨 ${title}</p><p class="text-slate-300 text-[11px]">${body}</p>`;
         feed.prepend(entry);
+      }
+
+      const tgCheck = document.getElementById('tgAlertPerimeter');
+      if (notifyTelegram && (!tgCheck || tgCheck.checked)) {
+        sendTelegramAlert(title, body);
       }
     }
 
@@ -986,7 +1041,6 @@
         const p = state.potreros.find(x => x.name === u.potrero) || null;
         const hasPolygon = p && Array.isArray(p.coords) && p.coords.length >= 3;
 
-        // Paso aleatorio amplio ocasional para permitir que algún animal cruce el perímetro y dispare alerta
         const bigStep = Math.random() < 0.08;
         const spread = bigStep ? 0.0022 : 0.00075;
         u.lat += (Math.random() - 0.5) * spread;
@@ -998,7 +1052,7 @@
             u.fueraPerimetro = true;
             u.actividad = '🚨 FUERA DE PERÍMETRO';
             const lastAlert = alertCooldowns[u.uid] || 0;
-            if (now - lastAlert > 12000) {
+            if (now - lastAlert > 20000) {
               alertCooldowns[u.uid] = now;
               showScreenAlert(
                 `Salida de perímetro · ${u.caravana}`,
